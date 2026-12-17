@@ -2,14 +2,51 @@ $ErrorActionPreference = "Stop"
 
 Write-Host "=== Cai dat Dung Playlist / Nhac don (dung-video-playlist v1.2.0) ===" -ForegroundColor Cyan
 
-# 1. Kiem tra Python & FFmpeg
+function Refresh-Path {
+    $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")
+    $user = [Environment]::GetEnvironmentVariable("Path", "User")
+    $env:Path = @($machine, $user) -join ";"
+}
+
+$winget = Get-Command winget -ErrorAction SilentlyContinue
+
+# 1. Kiem tra / tu dong cai Python & FFmpeg
 $py = Get-Command python -ErrorAction SilentlyContinue
-if (-not $py) { throw "Khong tim thay 'python' trong PATH. Hay cai Python 3.11+." }
+if (-not $py) {
+    if ($winget) {
+        Write-Host "Chua co Python -> dang cai Python 3.12 qua winget..." -ForegroundColor Yellow
+        winget install --id Python.Python.3.12 -e --accept-package-agreements --accept-source-agreements
+        Refresh-Path
+        $py = Get-Command python -ErrorAction SilentlyContinue
+    }
+    if (-not $py) {
+        throw "Khong tim thay 'python'. Hay cai Python 3.11+ tu https://www.python.org/downloads/ (tick Add to PATH) roi chay lai."
+    }
+}
+
 $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue
-if (-not $ff) { throw "Khong tim thay 'ffmpeg' trong PATH. Hay cai FFmpeg (gyan.dev full/essentials co libass)." }
+if (-not $ff) {
+    if ($winget) {
+        Write-Host "Chua co FFmpeg -> dang cai Gyan.FFmpeg qua winget..." -ForegroundColor Yellow
+        winget install --id Gyan.FFmpeg -e --accept-package-agreements --accept-source-agreements
+        Refresh-Path
+        $ff = Get-Command ffmpeg -ErrorAction SilentlyContinue
+    }
+    if (-not $ff) {
+        throw "Khong tim thay 'ffmpeg'. Hay cai FFmpeg (gyan.dev full/essentials co libass) roi chay lai."
+    }
+}
 
 Write-Host "Python: $(python --version)"
 Write-Host "FFmpeg: $((ffmpeg -version | Select-Object -First 1))"
+
+# Kiem tra libass trong FFmpeg (can cho phu de loi bai hat ASS)
+$assFilter = ffmpeg -hide_banner -filters 2>&1 | Select-String -Pattern '\bass\b'
+if (-not $assFilter) {
+    Write-Warning "FFmpeg hien tai KHONG co filter 'ass' (libass). Video co loi bai hat se bi loi khi render. Nen dung ban Gyan.FFmpeg (full/essentials)."
+} else {
+    Write-Host "FFmpeg libass: OK" -ForegroundColor Green
+}
 
 # 2. Cai thu vien Python
 Write-Host "`n[1/4] Cai dat thu vien Python tu requirements.txt..." -ForegroundColor Yellow

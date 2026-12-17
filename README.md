@@ -18,9 +18,8 @@ Bộ **Antigravity Plugin + Công cụ Windows + Bộ nhận diện kênh** hoà
 - `setup.ps1` — Script cài đặt tự động toàn bộ plugin, công cụ, thư viện và tải model IS-Net (`isnet-general-use.onnx`).
 
 ## Cài đặt nhanh trên Windows (PowerShell)
-1. Yêu cầu sẵn có: **Python 3.11+** và **FFmpeg** (có `libass`).
-2. Clone hoặc tải repo này về máy, mở PowerShell trong thư mục repo và chạy:
+1. Tải hoặc clone repo này về máy, mở PowerShell trong thư mục repo và chạy:
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
 ```
-Script sẽ tự động cài thư viện Python, cài plugin vào `%USERPROFILE%\.gemini\config\plugins\dung-video-playlist`, chép bộ công cụ vào `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\`, tải model `isnet-general-use.onnx` (~170 MB) và kiểm tra `python -I dung_video.py render -h`.
+Script sẽ tự động kiểm tra (và tự cài qua `winget` nếu máy chưa có **Python 3.12** hoặc **FFmpeg**), kiểm tra hỗ trợ `libass`, cài thư viện Python, cài plugin vào `%USERPROFILE%\.gemini\config\plugins\dung-video-playlist`, chép bộ công cụ vào `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\`, tải model `isnet-general-use.onnx` (~170 MB) và kiểm tra `python -I dung_video.py render -h`.

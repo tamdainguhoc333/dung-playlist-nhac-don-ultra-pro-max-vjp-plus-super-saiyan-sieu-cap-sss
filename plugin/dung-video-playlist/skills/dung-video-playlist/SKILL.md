@@ -14,7 +14,7 @@ Từ 30/11/2026, MỌI mẫu (4 mẫu danh sách và 2 playlist nền động) t
 
 Kênh đang dùng: **Boleros con Canas** (@BolerosConCanas). Hồ sơ nằm ở `_cong_cu\kenh.json`; ảnh nằm trong `Dung video\Bo nhan dien kenh\Boleros con Canas\`.
 
-**Render trực tiếp trên máy người dùng (Windows):** Agent chạy trực tiếp `python -I dung_video.py` tại `C:\Users\ngqmi\Videos\AI Music\Dung video\_cong_cu\` để phân tích, dựng khung hình và chạy render (hoặc để người dùng bấm đúp `Render video.bat`), không tốn token đẩy file qua cloud.
+**Render trực tiếp trên máy người dùng (Windows):** Agent chạy trực tiếp `python -I dung_video.py` tại `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\` để phân tích, dựng khung hình và chạy render (hoặc để người dùng bấm đúp `Render video.bat`), không tốn token đẩy file qua cloud.
 
 Muốn playlist **không có danh sách bài** (nền từng bài, tên bài hiện lúc đầu bài, thẻ mở đầu to): xem mục "Playlist nền động".
 
@@ -54,7 +54,7 @@ Cách chia việc (tiết kiệm token):
 
 Thư mục làm việc chuẩn trên máy Windows hiện tại:
 ```
-C:\Users\ngqmi\Videos\AI Music\Dung video\
+%USERPROFILE%\Videos\AI Music\Dung video\
   _cong_cu\             dung_video.py, chuyen_dong.py (v4), render_video.ps1, Render video.bat,
                         kenh.json, fonts\*.ttf, khung_xuong_mau\*.json, mo_hinh\isnet-general-use.onnx
   _dau_vao\             người dùng thả MP3 + ảnh nền (+ file lời cùng tên) vào đây (mặc định)
@@ -68,13 +68,13 @@ C:\Users\ngqmi\Videos\AI Music\Dung video\
 
 1. **Xác định đầu vào.**
    - Nhạc là các file MP3 (đã chuẩn bị sẵn, không cần lọc trùng hay tách playlist), ảnh nền là 1 ảnh `.jpg/.png/.webp` (hoặc mỗi bài 1 ảnh với `playlist_dong`).
-   - Nguồn mặc định: `C:\Users\ngqmi\Videos\AI Music\Dung video\_dau_vao\`, hoặc thư mục người dùng chỉ định.
+   - Nguồn mặc định: `%USERPROFILE%\Videos\AI Music\Dung video\_dau_vao\`, hoặc thư mục người dùng chỉ định.
    - Thứ tự bài: theo lời người dùng, nếu không thì theo số đầu tên file (01, 02…), nếu không có số thì theo tên file.
    - Tên kênh: KHÔNG ghi `handle` trong `project.json`. `build` tự lấy handle, ngôn ngữ, logo góc, nút đăng ký và giọng mô tả từ kênh đang dùng (`_cong_cu\kenh.json`). Chỉ ghi `handle` khi người dùng muốn một tên khác cho riêng video đó. Không tự lấy tên kênh của người khác.
    - Chỉ hỏi lại khi thật sự mơ hồ, ví dụ có nhiều ảnh hoặc không có ảnh nào.
 
 2. **Kiểm tra công cụ cục bộ.**
-   - Chạy mọi lệnh tại `C:\Users\ngqmi\Videos\AI Music\Dung video\_cong_cu\` bằng `python -I dung_video.py ...` (trên Windows dùng `python`, không dùng `python3`).
+   - Chạy mọi lệnh tại `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\` bằng `python -I dung_video.py ...` (trên Windows dùng `python`, không dùng `python3`).
    - Thư mục kênh tương đối trong `kenh.json` là `../Bo nhan dien kenh/Boleros con Canas`.
    - Mô hình tách nhân vật IS-Net nằm ở `_cong_cu\mo_hinh\isnet-general-use.onnx`.
 
@@ -102,8 +102,8 @@ C:\Users\ngqmi\Videos\AI Music\Dung video\
      - `gospel_banner`: `subtitle` hiện trong băng rôn (vd "20 canciones gospel"). `quote` gồm `script` (1 câu viết tay) và `caps` (cụm HOA vàng, vd "de fe, paz y esperanza").
      - Khi danh sách chia 2 cột, giữ tên bài ≤26 ký tự. Tên dài hơn sẽ bị cắt "…".
 
-6. **Viết `project.json` tại `C:\Users\ngqmi\Videos\AI Music\Dung video\<slug>\project.json` (hoặc tạm trong thư mục dự án).**
-   - `project_dir` = `C:\Users\ngqmi\Videos\AI Music\Dung video\<slug>`. Lấy tên thư mục bằng `python -I dung_video.py slug "<tiêu đề>"`, kết quả là ASCII, không dấu.
+6. **Viết `project.json` tại `%USERPROFILE%\Videos\AI Music\Dung video\<slug>\project.json` (hoặc tạm trong thư mục dự án).**
+   - `project_dir` = `%USERPROFILE%\Videos\AI Music\Dung video\<slug>`. Lấy tên thư mục bằng `python -I dung_video.py slug "<tiêu đề>"`, kết quả là ASCII, không dấu.
    ```json
    {
      "project_dir": "/mnt/user-data/outputs/<slug>",
@@ -183,7 +183,7 @@ C:\Users\ngqmi\Videos\AI Music\Dung video\
 
 10. **Báo người dùng (ngắn gọn):**
     - Tiêu đề đã đặt và lý do trong 1 câu (dựa trên phân tích).
-    - Thư mục dự án trên máy (`C:\Users\ngqmi\Videos\AI Music\Dung video\<slug>\`).
+    - Thư mục dự án trên máy (`%USERPROFILE%\Videos\AI Music\Dung video\<slug>\`).
     - Trạng thái render (đã render xong `.mp4` hoặc hướng dẫn bấm đúp `Render video.bat`).
     - Có `thumbnail.jpg` và `mo_ta_youtube.txt` để đăng YouTube.
     - Chưa dọn `_dau_vao` trước khi render xong, vì script lấy nhạc từ đó.

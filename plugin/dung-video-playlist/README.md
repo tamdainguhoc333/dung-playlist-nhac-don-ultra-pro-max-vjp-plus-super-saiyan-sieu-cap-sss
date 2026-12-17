@@ -6,8 +6,8 @@ Plugin đóng gói skill dựng video nhạc từ MP3 + ảnh nền → MP4 tr�
 - **Skill:** `skills/dung-video-playlist/SKILL.md`
 
 ## Công cụ local trên máy
-- Bộ script & font: `C:\Users\ngqmi\Videos\AI Music\Dung video\_cong_cu\` (`dung_video.py`, `chuyen_dong.py` v4, `fonts\`, `khung_xuong_mau\mic_chan_anh_phu.json`)
-- Thư mục đầu vào mặc định: `C:\Users\ngqmi\Videos\AI Music\Dung video\_dau_vao\`
-- Bộ nhận diện kênh: `C:\Users\ngqmi\Videos\AI Music\Dung video\Bo nhan dien kenh\Boleros con Canas\`
-- Mô hình tách nền IS-Net: `C:\Users\ngqmi\Videos\AI Music\Dung video\_cong_cu\mo_hinh\isnet-general-use.onnx`
-- Sao lưu: `C:\Users\ngqmi\Videos\AI Music\Dung video\_sao_luu\`
+- Bộ script & font: `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\` (`dung_video.py`, `chuyen_dong.py` v4, `fonts\`, `khung_xuong_mau\mic_chan_anh_phu.json`)
+- Thư mục đầu vào mặc định: `%USERPROFILE%\Videos\AI Music\Dung video\_dau_vao\`
+- Bộ nhận diện kênh: `%USERPROFILE%\Videos\AI Music\Dung video\Bo nhan dien kenh\Boleros con Canas\`
+- Mô hình tách nền IS-Net: `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\mo_hinh\isnet-general-use.onnx`
+- Sao lưu: `%USERPROFILE%\Videos\AI Music\Dung video\_sao_luu\`
