@@ -196,7 +196,6 @@ def _sprite(r):
 #   toc / vai : song chay tu cho GHIM (chan toc, vai, eo) ra mep tu do; bien do lon dan ve phia ngon / gau
 #   xoay      : xoay cung quanh 1 tam (tay + mic, dau, mat day chuyen); "ghim" -> manh dan tu cho ghim
 #   tho       : phong / co nhe quanh 1 tam (nguc)
-#   anh_kim   : vet sang luot doc 1 doan thang (mic, kiem, trang suc)
 #   den       : (khoa rieng "den") den / dom sang o nen nhap nhay, tu do
 #   khoi      : (khoa rieng "khoi") suong khoi troi nhe
 #   lop "nen" : bo phan nam o nen (nguoi choi dan phia sau, tia den) -> bien dang lop nen thay vi nhan vat
@@ -209,7 +208,6 @@ MAC_DINH_PHAN = {
     "vai": dict(mem=22, mu=1.3, tre=1.8, phat=0.35, bien_do=6, chu_ky=4, huong=[1, 0]),
     "xoay": dict(mem=10, mu=1.0, bien_do=0.8, chu_ky=4, nhun=0),
     "tho": dict(mem=40, bien_do=0.008, chu_ky=4),
-    "anh_kim": dict(mem=3, chu_ky=4, rong=26, manh=0.55, quet=0.45, mau=[255, 255, 255]),
 }
 
 
@@ -313,14 +311,6 @@ def _chuan_bi_phan(p, h, w, L, sc):
         q["w"] = wv.astype(np.float32)
         tam = np.asarray(q.get("tam", poly.mean(0) / sc), np.float32) * sc
         q["rx"], q["ry"] = X - tam[0], Y - tam[1]
-    elif loai == "anh_kim":
-        a0 = np.asarray(q["duong"][0], np.float32) * sc
-        a1 = np.asarray(q["duong"][-1], np.float32) * sc
-        v = a1 - a0
-        ln = float(np.hypot(*v)) or 1.0
-        q["proj"] = (((X - a0[0]) * v[0] + (Y - a0[1]) * v[1]) / ln).astype(np.float32)
-        q["len"] = ln
-        q["w"] = m
     q["lop"] = q.get("lop", "nhan_vat")
     return q
 
@@ -519,18 +509,6 @@ def _mat_keo(q, reg, ve):
     rgb *= (1 - sh[..., None])
 
 
-def _anh_kim(q, t):
-    """Vet sang (0..1) trong khung bao: dai sang luot tu dau -> cuoi doan, roi nghi."""
-    import numpy as np
-    u = ((q["omega"] * t + q["pha"]) / (2 * math.pi)) % 1.0
-    quet = float(q["quet"])
-    if u > quet:
-        return None
-    c = (-0.25 + 1.5 * u / quet) * q["len"]
-    band = np.exp(-((q["proj"] - c) / float(q["rong"])) ** 2)
-    return band * q["w"] * float(q["manh"])
-
-
 def _tim_den(plate, R, sc, cfg):
     """Tu tim den / dom sang o nen (ngoai nhan vat) -> danh sach (bbox, mat na mem, bien do, tan so, pha)."""
     import numpy as np
@@ -627,7 +605,6 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
     p_nv = [q for q in parts if q["loai"] in ("toc", "vai", "xoay", "tho") and q["lop"] != "nen" and not q.get("tach_lop")]
     p_tach = [q for q in parts if q["loai"] in ("toc", "vai", "xoay", "tho") and q["lop"] != "nen" and q.get("tach_lop")]
     p_nen = [q for q in parts if q["loai"] in ("toc", "vai", "xoay", "tho") and q["lop"] == "nen"]
-    p_kim = [q for q in parts if q["loai"] == "anh_kim"]
     p_mat = [_chuan_bi_mat(dict(p), sc, L) for p in (bo_phan or []) if p.get("loai") == "mat"]
     f_nang = f_lac = att = None
     anh_phu = {k_: v_ for k_, v_ in (anh_phu or {}).items() if v_ is not None}
@@ -866,7 +843,6 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
                     dx[y0:y1, x0:x1] += d_[0] * att[y0:y1, x0:x1]
                     dy[y0:y1, x0:x1] += d_[1] * att[y0:y1, x0:x1]
                 src_s = subj
-                kim_nv = [q for q in p_kim if not q.get("tren")]
                 mat_dong = [(q, _mat_dong(q, t)) for q in p_mat]
                 mat_dong = [(q, c_) for q, c_ in mat_dong if c_ > 0.01]
                 if mat_dong:                                   # chop mat: ve mi len anh nguon -> theo dau
@@ -874,17 +850,6 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
                     for q, c_ in mat_dong:
                         x0, y0, x1, y1 = q["bbox"]
                         _mat_ve(q, src_s[y0:y1, x0:x1], c_)
-                if kim_nv:
-                    if src_s is subj:
-                        src_s = subj.copy()
-                    for q in kim_nv:
-                        gk = _anh_kim(q, t)
-                        if gk is None:
-                            continue
-                        x0, y0, x1, y1 = q["bbox"]
-                        reg = src_s[y0:y1, x0:x1]
-                        al = reg[..., 3:4]
-                        reg[..., :3] += (al * np.asarray(q["mau"], np.float32) / 255.0 - reg[..., :3]) * gk[..., None]
                 sub = cv2.remap(src_s, xs - dx, ys - dy, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
                 a = sub[..., 3:4] / 255.0
                 frame = frame * (1 - a) + sub[..., :3]
@@ -897,21 +862,6 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
                         ddx = dxg[y0:y1, x0:x1] + d_[0]
                         ddy = dyg[y0:y1, x0:x1] + d_[1]
                     rg = q["rgba"]
-                    for k_ in [k for k in p_kim if k.get("tren") == q.get("ten")]:
-                        gk = _anh_kim(k_, t)
-                        if gk is None:
-                            continue
-                        kx0, ky0, kx1, ky1 = k_["bbox"]
-                        ix0, iy0 = max(kx0, x0), max(ky0, y0)
-                        ix1, iy1 = min(kx1, x1), min(ky1, y1)
-                        if ix1 <= ix0 or iy1 <= iy0:
-                            continue
-                        if rg is q["rgba"]:
-                            rg = rg.copy()
-                        reg = rg[iy0 - y0:iy1 - y0, ix0 - x0:ix1 - x0]
-                        gg = gk[iy0 - ky0:iy1 - ky0, ix0 - kx0:ix1 - kx0][..., None]
-                        al = reg[..., 3:4]
-                        reg[..., :3] += (al * np.asarray(k_["mau"], np.float32) / 255.0 - reg[..., :3]) * gg
                     if ddx is None:
                         lp = rg
                     else:
@@ -984,7 +934,7 @@ def ve_khung_xuong(img, bo_phan, out_path):
     im = img.convert("RGB").resize((1920, 1080)).copy()
     d = ImageDraw.Draw(im, "RGBA")
     mau = {"toc": (255, 200, 0), "vai": (0, 220, 255), "xoay": (255, 80, 200), "tho": (120, 255, 120),
-           "anh_kim": (255, 255, 255), "nguoi_nen": (255, 140, 60), "tia_sang": (160, 160, 255)}
+           "nguoi_nen": (255, 140, 60), "tia_sang": (160, 160, 255)}
     for p in bo_phan or []:
         c = mau.get(p.get("loai"), (255, 255, 255))
         if p.get("loai") == "mat":

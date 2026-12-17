@@ -66,27 +66,31 @@ Thư mục làm việc chuẩn trên máy Windows hiện tại:
 
 ## Quy trình (chạy trực tiếp trên máy Windows)
 
-1. **Xác định đầu vào.**
-   - Nhạc là các file MP3 (đã chuẩn bị sẵn, không cần lọc trùng hay tách playlist), ảnh nền là 1 ảnh `.jpg/.png/.webp` (hoặc mỗi bài 1 ảnh với `playlist_dong`).
-   - Nguồn mặc định: `%USERPROFILE%\Videos\AI Music\Dung video\_dau_vao\`, hoặc thư mục người dùng chỉ định.
-   - Thứ tự bài: theo lời người dùng, nếu không thì theo số đầu tên file (01, 02…), nếu không có số thì theo tên file.
-   - Tên kênh: KHÔNG ghi `handle` trong `project.json`. `build` tự lấy handle, ngôn ngữ, logo góc, nút đăng ký và giọng mô tả từ kênh đang dùng (`_cong_cu\kenh.json`). Chỉ ghi `handle` khi người dùng muốn một tên khác cho riêng video đó. Không tự lấy tên kênh của người khác.
-   - Chỉ hỏi lại khi thật sự mơ hồ, ví dụ có nhiều ảnh hoặc không có ảnh nào.
+1. **Xác định đầu vào & Chuẩn bị hình ảnh / lớp vật thể cho Live2D (quy trình thống nhất):**
+   - **Nhạc:** file `.mp3` trong `%USERPROFILE%\Videos\AI Music\Dung video\_dau_vao\` (hoặc thư mục người dùng chỉ định). Thứ tự theo lời người dùng, số đầu tên file, hoặc tên file. File lời nằm cạnh MP3 cùng tên (`.khop.srt` → `.lrc` → `.srt` → `.vtt`) hoặc ghi trong `lyrics`.
+   - **Bước 1 — Xác định đầu vào hình ảnh:**
+     - Ưu tiên sử dụng **ảnh gốc** người dùng cung cấp.
+     - Nếu người dùng cung cấp **prompt** thay cho ảnh, dùng prompt đó làm yêu cầu tạo hình.
+     - Nếu **chưa có ảnh gốc hoặc prompt**, hỏi người dùng trước khi tạo.
+   - **Bước 2 — Tạo hình ảnh và các lớp vật thể (qua Nano Banana — `image-generator`):**
+     - Gọi trực tiếp **Nano Banana (`image-generator`)** để tạo hoặc chỉnh sửa hình ảnh dựa trên đầu vào đã xác định.
+     - Tạo ảnh nền gốc và số ảnh phụ khi cần thiết cho giao diện hoặc chuyển động (`nen_sach`: nền đã xoá nhân vật; `khong_lop`: đã xoá vật tách lớp như tay/mic để lộ phần thật phía sau; `mat_nham`: nhắm nhẹ hai mắt).
+     - Tách riêng các vật thể cần chuyển động thành từng **layer**: mỗi layer có nền trong suốt (PNG alpha) nếu phù hợp, giữ đúng vị trí và tỷ lệ so với ảnh gốc, không bị cắt mất phần cần dùng.
+   - **Bước 3 — Chuẩn bị cho bước dựng Live2D:**
+     - Sắp xếp và đặt tên các layer rõ ràng theo từng vật thể (ví dụ `00_nen_sach.png`, `01_goc.png`, `02_khong_lop.png`, `03_mat_nham.png`, `layer_tay_mic.png`, `layer_chan_mic.png`).
+     - Bảo đảm bộ ảnh đầu ra dùng trực tiếp được làm đầu vào cho bước dựng Live2D (`chuyen_dong.py` với `anh_phu` + `bo_phan`).
+     - **Không tự ý thay đổi thiết kế, phong cách hoặc bố cục ngoài phạm vi yêu cầu.** Nếu có điểm chưa rõ ảnh hưởng đến kết quả, hỏi người dùng trước khi tạo.
+   - **Chọn mẫu giao diện & chuyển động:** chọn mẫu (`tim_vang`, `album_co_dien`, `sang_lang_man`, `gospel_banner`, `playlist_dong`, hoặc `ost_bac` cho 1 bài lẻ) và cấu hình `chuyen_dong` / `khung_xuong.json` đồng bộ ngay với bộ ảnh vừa chuẩn bị.
+   - **Tên kênh:** KHÔNG ghi `handle` trong `project.json` nếu dùng kênh mặc định (`_cong_cu\kenh.json`). Chỉ ghi khi người dùng muốn tên khác cho riêng video đó.
 
-2. **Kiểm tra công cụ cục bộ.**
+2. **Kiểm tra công cụ cục bộ & Phân tích nhạc.**
    - Chạy mọi lệnh tại `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\` bằng `python -I dung_video.py ...` (trên Windows dùng `python`, không dùng `python3`).
-   - Thư mục kênh tương đối trong `kenh.json` là `../Bo nhan dien kenh/Boleros con Canas`.
-   - Mô hình tách nhân vật IS-Net nằm ở `_cong_cu\mo_hinh\isnet-general-use.onnx`.
-
-3. **Kiểm tra file lời đi kèm.**
-   - File lời nằm cạnh MP3 cùng tên (thứ tự `.khop.srt` → `.lrc` → `.srt` → `.vtt`), hoặc khai báo khoá `lyrics` cho bài đó. Không có file lời thì video không có lời. Báo người dùng bài nào thiếu lời, dựa vào `bai_co_loi` trong kết quả `build`.
-
-4. **Phân tích.** Chạy tại `_cong_cu\`:
-   ```powershell
-   python -I dung_video.py analyze "..\_dau_vao" -o "..\analysis.json"
-   ```
-   Kết quả cho mỗi bài gồm: thời lượng, tag, `suggested_title`, tempo (BPM), giọng (major/minor), năng lượng (dB), độ sáng âm và mật độ nhịp.
-   - Tempo ballad hay bị đo gấp đôi (vd 143 BPM thực ra là khoảng 72). Xem kèm thể loại trong tên file trước khi kết luận.
+   - Thư mục kênh tương đối trong `kenh.json` là `../Bo nhan dien kenh/Boleros con Canas`; mô hình IS-Net ở `_cong_cu\mo_hinh\isnet-general-use.onnx`.
+   - Phân tích nhạc:
+     ```powershell
+     python -I dung_video.py analyze "..\_dau_vao" -o "..\analysis.json"
+     ```
+     Kết quả gồm thời lượng, tag, `suggested_title`, tempo (BPM — lưu ý ballad hay bị đo gấp đôi), giọng (`major`/`minor`), năng lượng (dB). Báo người dùng bài thiếu lời dựa vào `bai_co_loi` khi `build`.
 
 5. **Đặt tên.**
    - **Tên bài hiển thị:** ngắn gọn, giữ dấu. Bỏ emoji, "(Cover)", "versión cover", phần sau dấu "|" hoặc "–", hashtag, năm, tên tác giả và tên kênh. Nếu tên viết HOA toàn bộ thì đổi sang Title Case. Kiểm tra lại `suggested_title`.
@@ -106,9 +110,9 @@ Thư mục làm việc chuẩn trên máy Windows hiện tại:
    - `project_dir` = `%USERPROFILE%\Videos\AI Music\Dung video\<slug>`. Lấy tên thư mục bằng `python -I dung_video.py slug "<tiêu đề>"`, kết quả là ASCII, không dấu.
    ```json
    {
-     "project_dir": "/mnt/user-data/outputs/<slug>",
+     "project_dir": "%USERPROFILE%\\Videos\\AI Music\\Dung video\\<slug>",
      "style": "tim_vang",
-     "background": "<đường dẫn ảnh nền trên cloud>",
+     "background": "<đường dẫn ảnh nền trên máy>",
      "title_line1": "Bachata", "title_line2": "Para Enamorarte", "title_heart": true,
      "side": "right",
      "accent": "#E9C46A",
@@ -117,8 +121,8 @@ Thư mục làm việc chuẩn trên máy Windows hiện tại:
      "output_name": "Bachata Para Enamorarte",
      "youtube_title": "...", "youtube_description": "...", "hashtags": "#... #...",
      "tracks": [
-       {"audio": "<mp3 trên cloud>", "title": "El Amor No Tiene Edad",
-        "src_device": "C:\\Users\\...\\AI Music\\Dung video\\_dau_vao\\01 ....mp3"}
+       {"audio": "<đường dẫn mp3 trên máy>", "title": "El Amor No Tiene Edad",
+        "src_device": "%USERPROFILE%\\Videos\\AI Music\\Dung video\\_dau_vao\\01 ....mp3"}
      ]
    }
    ```
@@ -155,7 +159,7 @@ Thư mục làm việc chuẩn trên máy Windows hiện tại:
 
 7. **Tạo khung hình và kiểm tra.** Chạy:
    ```
-   python3 -I dung_video.py build /home/claude/project.json
+   python -I dung_video.py build "<project_dir>\\project.json"
    ```
    - Lệnh này tạo `khung/NN.png` (1920×1080, mỗi bài một khung, bài đó được đánh dấu, logo kênh đã in sẵn), `khung/khung.ffconcat`, `render_plan.json`, `thumbnail.jpg` và `mo_ta_youtube.txt` (có mốc thời gian chapter).
    - Tuỳ dự án còn có thêm:
@@ -173,9 +177,9 @@ Thư mục làm việc chuẩn trên máy Windows hiện tại:
 
 8. **Bản xem trước (tuỳ chọn).** Làm khi người dùng mới dùng lần đầu, đổi phong cách, hoặc yêu cầu. Chạy:
    ```
-   python3 -I dung_video.py preview /home/claude/project.json --sec 5
+   python -I dung_video.py preview "<project_dir>\\project.json" --sec 5
    ```
-   Lệnh này tạo `xem_truoc.mp4`, mỗi bài 5 giây. Gửi file bằng `SendUserFile`.
+   Lệnh này tạo `xem_truoc.mp4`, mỗi bài 5 giây.
 
 9. **Render trực tiếp trên máy người dùng (hoặc để người dùng bấm `Render video.bat`).**
    - Kiểm tra nhanh 6 giây trước: `python -I dung_video.py render "<project_dir>" --t 6` để bắt lỗi filter ngay.
@@ -239,7 +243,7 @@ Font lời là font tĩnh tạo từ font biến thiên, đã đổi tên họ f
 - Khi bật, nút này thay cho `subscribe_every` cũ của playlist nền động.
 
 **Kênh đang dùng.**
-- `python3 -I dung_video.py chon-kenh "<thư mục kênh>"` ghi `_cong_cu\kenh.json`, gồm hồ sơ và `thu_muc` tương đối. Đổi kênh chỉ cần chạy lại lệnh này rồi commit `_cong_cu\kenh.json`.
+- `python -I dung_video.py chon-kenh "<thư mục kênh>"` ghi `_cong_cu\kenh.json`, gồm hồ sơ và `thu_muc` tương đối. Đổi kênh chỉ cần chạy lại lệnh này.
 - `kenh_dir` tìm theo thứ tự: `thu_muc` → `Dung video\Bo nhan dien kenh\<ten>` → `_cong_cu\kenh`.
 - Project.json có thể ghi `"kenh": {...}` để dùng hồ sơ khác cho riêng video đó, hoặc `"kenh": {}` để tắt mọi thứ của kênh. Không có kênh và không có lời thì `render_plan.json` giữ dạng cũ (`frames_concat`).
 
@@ -289,7 +293,7 @@ Build tạo `khung/canh_01.mp4`: clip 12 giây lặp liền mạch làm từ ả
 - Xem `khung/mat_na.png` (trắng = nhân vật) và một khung của clip.
 - Mô hình hay hụt đầu ngón tay. Phần bị hụt chỉ đứng yên cùng nền, hình không vỡ.
 
-**Thử nhanh 1 ảnh:** `python3 -I dung_video.py chuyen-dong <ảnh> --giay 6 [--muc 1] [--loai ve]`. Lệnh tạo `<ảnh>_chuyen_dong.mp4`, `.jpg` và `_mat_na.png`. `-o` trỏ vào thư mục chưa có thì lệnh tự tạo thư mục (sửa 10/12/2026; bản trước chết với `BrokenPipeError` vì FFmpeg không ghi được file).
+**Thử nhanh 1 ảnh:** `python -I dung_video.py chuyen-dong <ảnh> --giay 6 [--muc 1] [--loai ve]`. Lệnh tạo `<ảnh>_chuyen_dong.mp4`, `.jpg` và `_mat_na.png`. `-o` trỏ vào thư mục chưa có thì lệnh tự tạo thư mục.
 
 ### Khung xương từng bộ phận (`bo_phan`, kiểu Live2D)
 
@@ -309,14 +313,14 @@ Chớp mắt: có (loại `mat`, từ 09/12/2026, người dùng yêu cầu). Kh
 1. Lấy ảnh nền ĐÚNG KHUNG 1920×1080 sẽ dùng:
    - Ảnh 16:9 dùng thẳng.
    - Mẫu có cắt hoặc ghép ảnh (`bg_zoom`/`bg_anchor`, `ost_bac` đặt ảnh sang phải) thì build 1 lần trước rồi dùng `khung/nen.jpg`.
-2. `python3 -I dung_video.py chuyen-dong <ảnh> --luoi -o /tmp/x.mp4` tạo `/tmp/x_luoi.jpg` có lưới toạ độ (ô 80 px, nhãn mỗi 160 px, ảnh xem 1440×810 nên toạ độ thật = toạ độ xem × 4/3). Read ảnh đó.
+2. `python -I dung_video.py chuyen-dong <ảnh> --luoi -o %TEMP%\x.mp4` tạo `%TEMP%\x_luoi.jpg` có lưới toạ độ (ô 80 px, nhãn mỗi 160 px, ảnh xem 1440×810 nên toạ độ thật = toạ độ xem × 4/3). Read ảnh đó.
 3. Viết `khung_xuong.json` (toạ độ khung 1920×1080). Xem ví dụ trong `vidtool/khung_xuong_mau/`:
    - `san_khau_xanh_cam_mic.json`: sân khấu xanh, cầm mic.
    - `mariachi_mic_co_dien.json`: mariachi phía sau, mic cổ điển trên chân.
    - `dan_guitar_mic_chan.json`: ngồi đàn guitar, mic trên chân đứng trước mặt. Mẫu này có gảy đàn, tay bấm hợp âm, chân mic đứng yên, chớp mắt, nhạc công và khán giả đung đưa, hoa giấy và lá lay.
    - `vest_nhung_mic_co_dien.json` (09/12, playlist "Amor Sin Edad"): cận mặt, vest nhung đỏ rượu, tay cầm mic cổ điển có cần; chữ bên trái (`album_co_dien`, `bg_zoom` 1.25, neo (0, 0.1), `panel_ratio` 0.38). Người phía sau và máy quay đứng yên (`zoom` 0, `troi` 0, `nen_troi` 0), chớp mắt kiểu `keo`. Thanh âm thanh `thin` đặt dưới danh sách bằng `spectrum_y` 888, `spectrum_height` 50 để không đè tay / chân mic và tên kênh.
 4. Bộ phận tách lớp (tay, mic, chân mic) và mắt PHẢI khoanh trên ảnh phóng to.
-   - Dùng `... chuyen-dong <ảnh> --soi x0,y0,x1,y1 -o /tmp/x.mp4`. Lệnh tạo `/tmp/x_soi_<x0>_<y0>.jpg` có thước đo theo toạ độ thật.
+   - Dùng `... chuyen-dong <ảnh> --soi x0,y0,x1,y1 -o %TEMP%\x.mp4`. Lệnh tạo `%TEMP%\x_soi_<x0>_<y0>.jpg` có thước đo theo toạ độ thật.
    - Độ phóng = 900 / chiều rộng vùng. Vùng rộng từ 450 px trở lên sẽ không được phóng, nên chọn vùng rộng 200–450 px.
    - Đọc viền thật của bàn tay (mép mu bàn tay, đầu ngón cái, mép dưới lòng bàn tay, cổ tay, vòng tay) và đầu micro.
    - Lỗi 09/12: đa giác tay cắt ngang mu bàn tay. Phần mu tay nằm ngoài đa giác đứng yên, phần trong lớp tách thì nhích, nên thành một mảng ảnh bị tách rời.
@@ -358,21 +362,11 @@ Chớp mắt: có (loại `mat`, từ 09/12/2026, người dùng yêu cầu). Kh
   - Kiểm tra chớp: crop mỗi mắt, phóng khoảng 1,5–2 lần, giữ đúng tỉ lệ (đừng resize khác tỉ lệ ngang/dọc, ảnh méo trông như mi bị lỗi).
   - Đo bằng `--soi` quanh từng mắt (vùng rộng 130–240 px). Kiểm bằng `--xem-vung`: cung xanh phải nằm đúng viền lông mi trên.
   - Ảnh mắt đang nhắm thì không thêm `mat`.
-- **Ảnh phụ (`anh_phu`, từ 09/12), mượt kiểu Live2D:** khung xương ghi thêm `"anh_phu": {"nen_sach": "...", "khong_lop": "...", "mat_nham": "..."}` (đường dẫn tính từ thư mục file khung xương). Đây là ảnh SỬA TỪ CHÍNH ảnh gốc. Công cụ tự căn khớp (SIFT + homography, chịu lệch vài px, khác cỡ, bị cắt) và tự chỉnh màu cho khớp.
-  - `nen_sach`: nền đã xoá nhân vật, thay chỗ vá nền sau người. Tóc, áo lắc mạnh không lộ vết vá.
-  - `khong_lop`: ảnh đã xoá các vật tách lớp (tay + mic + chân mic), cho phần thật phía sau (râu, cổ, áo). Chỗ ảnh này là nền thì lớp người trong suốt ở đó.
-  - `mat_nham`: ảnh nhắm mắt; mọi `mat` tự chuyển `kieu` `anh` (ảnh nhắm lộ dần từ trên xuống như mi hạ). Đặt `da_mi` 6 để vùng thay không lan lên lông mày.
-  - Biên độ dùng được khi có ảnh phụ: tóc 12 px; đầu 0,8° `nhun` 3; tay + mic 1,2° theo cách "Mic gắn chân" ở trên. Ví dụ: `khung_xuong_mau/mic_chan_anh_phu.json` (tâm ở khớp (1053, 852), `ghim_xa` 70, lớp `chan_mic` đứng yên).
-  - Tạo ảnh bằng **Nano Banana (`image-generator` subagent của Antigravity)** trực tiếp trong chat:
-    - Ảnh gốc: prompt của người dùng + 1 câu bố cục ("his eyes are clearly open, the microphone sits just below his mouth so it does not hide his face, his hair does not touch the edges of the frame, the singer is placed in the right half"). Báo người dùng là đã thêm câu này.
-    - 3 ảnh phụ từ ảnh gốc ("Edit the reference image: … Keep … exactly the same"): xoá ca sĩ + mic + chân mic (`nen_sach`); xoá mic, chân mic, bàn tay và cẳng tay cầm mic, lộ râu, cổ, áo (`khong_lop`); nhắm nhẹ hai mắt, chỉ đổi mắt (`mat_nham`).
-  - Kiểm tra trước khi dùng: bản đồ khác biệt (ảnh phụ − ảnh gốc) chỉ được sáng ở chỗ cần đổi. Ảnh nào lệch nét mặt hay bố cục thì tạo lại. Kết quả build in `anh_phu` = số điểm khớp của từng ảnh (0 = không căn được).
-- **Người dùng gửi nhiều ảnh / layer của 1 nhân vật (quy tắc từ 10/12/2026):** Claude tự ghép thành chuyển động kiểu Live2D, không hỏi lại từng bước.
-  1. Chọn ảnh gốc: ảnh có đủ người, tay, mic, mắt mở (ảnh người dùng gọi là ảnh chính, hoặc ảnh khác nhiều nhất so với các ảnh còn lại).
-  2. Căn từng ảnh còn lại vào ảnh gốc (`_can_khop`) rồi xem bản đồ khác biệt để phân loại: không còn người thì là `nen_sach`; mất tay + mic nhưng người vẫn còn thì là `khong_lop`; chỉ khác ở mắt thì là `mat_nham`.
-  3. Layer PNG có nền trong suốt: lấy viền alpha (`cv2.findContours` + `approxPolyDP` khoảng 1,5 px, nới 3 px) làm `vung` cho bộ phận tương ứng (tay + mic, chân mic) thay cho đa giác vẽ tay. Layer nền bị thủng chỗ người thì vá rồi dùng làm `nen_sach`. [CHƯA THỬ với layer thật]
-  4. Thiếu ảnh nào thì vẫn dựng với phần đang có (vá đoán, biên độ nhỏ), rồi báo người dùng ảnh còn thiếu kèm prompt sửa ảnh ở trên.
-  5. Vẫn kiểm tra tay và mép vật ở 2 cực, mắt lúc chớp trước khi gửi.
+- **Ảnh phụ (`anh_phu`) & bộ layer Live2D (từ quy trình thống nhất ở Bước 1):**
+  - Ghi `"anh_phu": {"nen_sach": "...", "khong_lop": "...", "mat_nham": "..."}` trong file khung xương (đường dẫn tính từ thư mục file khung xương). Công cụ tự căn khớp (SIFT + homography) và chỉnh màu khớp ảnh gốc; kết quả `build` in số điểm khớp từng ảnh (`0` = không căn được).
+  - Nếu có layer PNG nền trong suốt (từ Nano Banana hoặc người dùng gửi): lấy viền alpha (`cv2.findContours` + `approxPolyDP` ~1,5 px, nới 3 px) làm `vung` cho bộ phận tương ứng (`tay_mic`, `chan_mic`). Thiếu ảnh phụ nào vẫn dựng được với phần đang có (vá đoán, biên độ nhỏ) và báo người dùng ảnh còn thiếu.
+  - Biên độ khuyến nghị khi có `anh_phu`: tóc 12 px; đầu 0,8° `nhun` 3; tay + mic 1,2° theo cách "Mic gắn chân" (`khung_xuong_mau/mic_chan_anh_phu.json`).
+  - Kiểm tra trước khi dùng: bản đồ khác biệt (ảnh phụ − ảnh gốc) chỉ sáng ở đúng vùng cần đổi; kiểm tra tay/mép vật ở 2 cực và mắt lúc chớp trước khi dựng video.
 - Vật đứng yên trước người (chân micro, giá nhạc): `"loai": "xoay", "tach_lop": true, "dung_yen": true, "bien_do": 0, "mem": 1`.
   - Lớp này cắt theo đa giác (kể cả phần nằm trên nền), nằm trên cùng và không nhúc nhích theo người.
   - Chỗ nó che (trên người và trên nền) tự vá, nên không có bóng ma.
@@ -384,7 +378,6 @@ Chớp mắt: có (loại `mat`, từ 09/12/2026, người dùng yêu cầu). Kh
 - Sửa mặt nạ nhân vật (khóa chung trong file khung xương):
   - `"nhan_vat_them": [[[x,y],...], ...]`: các đa giác chắc chắn là nhân vật.
   - `"nhan_vat_bot"`: các đa giác chắc chắn là nền.
-- KHÔNG dùng loại `anh_kim` (vệt sáng lướt trên mic / dây đàn / kiếm). Người dùng bỏ ngày 09/12/2026. Code vẫn còn nhưng các file khung xương mẫu đã gỡ hết.
 - `nguoi_nen`: người hoặc vật ở NỀN (được biến dạng trên lớp nền). Mặc định 0,7°, chu kỳ 2 giây, `tam` ở dưới chân (ngoài khung). Dùng cho nhạc công đung đưa theo nhạc.
 - `tia_sang`: chùm tia đèn ở nền xoay quanh nguồn sáng (`tam`). 1,5°, chu kỳ 8 giây, `sang` 0,12 (độ sáng nhấp nhô).
 
@@ -470,7 +463,7 @@ Nhiều bài, KHÔNG có danh sách bài trên hình. Mỗi bài có thể có n
 ```json
 {
   "mode": "playlist_dong", "kieu": "bolero_tieu_de",
-  "project_dir": "/mnt/user-data/outputs/<slug>",
+  "project_dir": "%USERPROFILE%\\Videos\\AI Music\\Dung video\\<slug>",
   "background": "<ảnh nền chung / dự phòng>",
   "title": "Boleros Para Recordar", "handle": "@TenKenh",
   "tracks": [
@@ -593,7 +586,7 @@ Cụm hay dùng: Emocionó a Todos, Hizo Llorar a…, Toca / Llega al Alma, Para
    - Không dùng tên ca sĩ thật hay tên giống kênh khác.
 2. **Viết `kenh.json`:**
    ```json
-   {"project_dir": "/mnt/user-data/outputs/Kenh_<slug>", "ten": "Serenata Eterna", "handle": "@SerenataEterna",
+   {"project_dir": "%USERPROFILE%\\Videos\\AI Music\\Dung video\\Kenh_<slug>", "ten": "Serenata Eterna", "handle": "@SerenataEterna",
     "slogan": "Donde cada canción cuenta una historia de amor", "phu_de": "Boleros y Baladas",
     "the_loai": ["baladas románticas", "boleros", "canciones de amor en español"], "lich_dang": "Nuevas canciones cada semana",
     "nhan_vat": "", "gioi_thieu_nhan_vat": "", "email": "", "lang": "es", "ai": true,
@@ -612,7 +605,7 @@ Cụm hay dùng: Emocionó a Todos, Hizo Llorar a…, Toca / Llega al Alma, Para
    - `logo_trai` (mặc định): ảnh đại diện tròn bên trái, chữ bên phải.
    - `giua`: chữ ở giữa.
    - `nhan_vat`: ảnh ca sĩ ở một bên, chữ ở bên kia.
-3. **Chạy** `python3 -I dung_video.py kenh <kenh.json>`. Lệnh tạo ra:
+3. **Chạy** `python -I dung_video.py kenh <kenh.json>`. Lệnh tạo ra:
    - `anh_dai_dien.png` 800×800 và `anh_dai_dien_tron_xem_thu.png`.
    - `logo_watermark_150.png` (Studio > Tuỳ chỉnh > Thương hiệu > Hình mờ).
    - `anh_bia_2560x1440.jpg`: chữ và logo nằm trong vùng an toàn 1546×423 ở giữa; dưới 6 MB.
