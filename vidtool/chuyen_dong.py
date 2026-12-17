@@ -293,7 +293,8 @@ def _chuan_bi_phan(p, h, w, L, sc):
             m = a_crop * pm
         else:
             m = a_crop
-        q["_lop_rgba"] = np.dstack([lop_arr[y0:y1, x0:x1, :3].astype(np.float32) * m[..., None], m * 255.0]).astype(np.float32)
+        q["_lop_rgb"] = lop_arr[y0:y1, x0:x1, :3].copy()
+        q["_lop_a"] = m.copy()
     else:
         m = _poly_mask(poly - np.array([x0, y0], np.float32), y1 - y0, x1 - x0).astype(np.float32)
     q["cung"] = m.copy()
@@ -698,8 +699,15 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
         # bo phan tach lop: cat ra lop rieng (hoac dung anh_lop RGBA), cho trong o lop nhan vat lay tu anh phu
         for q in p_tach:
             x0, y0, x1, y1 = q["bbox"]
-            if q.get("_lop_rgba") is not None:
-                q["rgba"] = q.pop("_lop_rgba")
+            if q.get("_lop_rgb") is not None:
+                l_rgb = q.pop("_lop_rgb")
+                l_a = q.pop("_lop_a")
+                mask_km = l_a > 0.5
+                if mask_km.sum() >= 30:
+                    l_rgb_f = _khop_mau(arr[y0:y1, x0:x1], l_rgb, mask_km, 40 * sc)
+                else:
+                    l_rgb_f = l_rgb.astype(np.float32)
+                q["rgba"] = np.dstack([l_rgb_f * l_a[..., None], l_a * 255.0]).astype(np.float32)
             else:
                 cut = cv2.GaussianBlur(q["cung"], (0, 0), 1.2)
                 if not q.get("dung_yen") and not q.get("ngoai_nhan_vat"):
@@ -987,7 +995,18 @@ def ve_khung_xuong(img, bo_phan, out_path):
             d.line(pts_u, fill=(0, 255, 0, 255), width=2)
             d.line(pts_l, fill=(255, 0, 255, 255), width=2)
             continue
-        poly = [tuple(map(float, q)) for q in p["vung"]]
+        if p.get("vung") is not None:
+            poly = [tuple(map(float, q)) for q in p["vung"]]
+        elif p.get("anh_lop"):
+            import numpy as np
+            from PIL import Image
+            la = np.asarray(Image.open(p["anh_lop"]).convert("RGBA").resize(im.size, Image.LANCZOS))[..., 3]
+            ys_a, xs_a = np.where(la > 12)
+            poly = ([(float(xs_a.min()), float(ys_a.min())), (float(xs_a.max()), float(ys_a.min())),
+                     (float(xs_a.max()), float(ys_a.max())), (float(xs_a.min()), float(ys_a.max()))]
+                    if len(xs_a) else [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)])
+        else:
+            continue
         d.polygon(poly, outline=c + (255,), fill=c + (40,), width=3)
         if p.get("ghim"):
             g = p["ghim"] if isinstance(p["ghim"][0], (list, tuple)) else [p["ghim"]]
