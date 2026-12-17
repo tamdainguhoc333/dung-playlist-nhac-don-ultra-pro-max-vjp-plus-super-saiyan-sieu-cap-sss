@@ -1,0 +1,13 @@
+# Dựng Video Playlist (`dung-video-playlist`) v1.2.0
+
+Plugin đóng gói skill dựng video nhạc từ MP3 + ảnh nền → MP4 trực tiếp trên máy Windows (kèm danh sách bài, playlist nền động, mẫu `ost_bac` v4 với quầng sáng tuỳ biến, chuyển động nhẹ `chuyen_dong.py` v4, lời bài hát ASS, logo kênh, nút Suscríbete, thumbnail và tiêu đề/mô tả YouTube).
+
+## Thành phần
+- **Skill:** `skills/dung-video-playlist/SKILL.md`
+
+## Công cụ local trên máy
+- Bộ script & font: `C:\Users\ngqmi\Videos\AI Music\Dung video\_cong_cu\` (`dung_video.py`, `chuyen_dong.py` v4, `fonts\`, `khung_xuong_mau\mic_chan_anh_phu.json`)
+- Thư mục đầu vào mặc định: `C:\Users\ngqmi\Videos\AI Music\Dung video\_dau_vao\`
+- Bộ nhận diện kênh: `C:\Users\ngqmi\Videos\AI Music\Dung video\Bo nhan dien kenh\Boleros con Canas\`
+- Mô hình tách nền IS-Net: `C:\Users\ngqmi\Videos\AI Music\Dung video\_cong_cu\mo_hinh\isnet-general-use.onnx`
+- Sao lưu: `C:\Users\ngqmi\Videos\AI Music\Dung video\_sao_luu\`

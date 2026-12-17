@@ -1,2 +1,26 @@
-# dung-playlist-nhac-don-ultra-pro-max-vjp-plus-super-saiyan-sieu-cap-sss
-Dựng Playlist/Nhạc đơn ultra pro max vjp plus super saiyan siêu cấp SSS | Antigravity Plugin &amp; Windows Toolkit
+# Dựng Playlist/Nhạc đơn ultra pro max vjp plus super saiyan siêu cấp SSS
+
+Bộ **Antigravity Plugin + Công cụ Windows + Bộ nhận diện kênh** hoàn chỉnh để dựng video nhạc từ MP3 + ảnh nền → MP4 1080p trực tiếp trên máy Windows (không tốn token render cloud).
+
+## Tính năng nổi bật (`v1.2.0`)
+- **4 mẫu Playlist có danh sách bài:** `tim_vang`, `album_co_dien`, `sang_lang_man`, `gospel_banner`.
+- **Playlist nền động (`playlist_dong`):** `bolero_tieu_de`, `bolero_mo_dau`.
+- **Mẫu `ost_bac` (v4) cho 1 bài hoặc playlist:** nhân vật chuyển động nhẹ, tự động chỉnh bảng màu theo độ sáng nền, giữ lưới `+` hai góc, hỗ trợ `ost_thanh` tránh đè chân mic, và **quầng sáng `ost_vet_sang` tuỳ biến đa dạng** (`"am"`, `"tu_dong"`, `"vang"`, `"hong"`, `"lanh"`, `"bokeh"`, hoặc object tuỳ chỉnh `{mau, manh, kieu, so, vi_tri}`).
+- **Chuyển động nhẹ từng bộ phận (`chuyen_dong.py` v4):** tách nhân vật bằng IS-Net, rig `toc`, `vai`, `xoay` (`tach_lop`, `ghim_xa`), `dung_yen`, `tho`, `mat` (`keo`/`anh`), và `anh_phu` (có thể tạo/chỉnh trực tiếp bằng **Nano Banana** trên Antigravity).
+- **Lời bài hát ASS + Bộ nhận diện kênh:** tự dựng phụ đề `.srt`/`.vtt`/`.lrc`, logo góc, nút `SUSCRÍBETE` định kỳ, `thumbnail.jpg` và `mo_ta_youtube.txt`.
+- **Render trực tiếp trên Windows:** chạy `python -I dung_video.py render` hoặc `Render video.bat` ngay trên máy.
+
+## Cấu trúc thư mục
+- `plugin/dung-video-playlist/` — Antigravity plugin (`plugin.json`, `README.md`, `skills/dung-video-playlist/SKILL.md`).
+- `vidtool/` — Bộ công cụ Python (`dung_video.py`, `chuyen_dong.py`, `fonts/`, `khung_xuong_mau/`, `kenh.json`, script `.bat`/`.ps1`).
+- `Bo nhan dien kenh/` — Bộ nhận diện kênh mặc định **Boleros con Canas**.
+- `requirements.txt` — Các thư viện Python cần thiết.
+- `setup.ps1` — Script cài đặt tự động toàn bộ plugin, công cụ, thư viện và tải model IS-Net (`isnet-general-use.onnx`).
+
+## Cài đặt nhanh trên Windows (PowerShell)
+1. Yêu cầu sẵn có: **Python 3.11+** và **FFmpeg** (có `libass`).
+2. Clone hoặc tải repo này về máy, mở PowerShell trong thư mục repo và chạy:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\setup.ps1
+```
+Script sẽ tự động cài thư viện Python, cài plugin vào `%USERPROFILE%\.gemini\config\plugins\dung-video-playlist`, chép bộ công cụ vào `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\`, tải model `isnet-general-use.onnx` (~170 MB) và kiểm tra `python -I dung_video.py render -h`.

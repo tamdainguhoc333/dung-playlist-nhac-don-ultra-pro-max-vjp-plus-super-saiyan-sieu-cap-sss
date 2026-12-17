@@ -1,0 +1,9 @@
+﻿HƯỚNG DẪN - Thư mục đầu vào để dựng video playlist
+
+1. Bỏ vào đây: các file nhạc .mp3 của playlist + 1 ảnh nền (.jpg hoặc .png).
+   Muốn sắp thứ tự bài, đặt tên file bắt đầu bằng số: 01 ..., 02 ..., 03 ...
+2. Nhắn Claude: "dựng video playlist từ thư mục _dau_vao" (có thể kèm tên kênh, ví dụ @TenKenh).
+3. Claude sẽ phân tích nhạc, đặt tiêu đề, tạo khung hình và một thư mục dự án mới trong "Dung video".
+4. Mở thư mục dự án đó, bấm đúp "Render video.bat" -> video .mp4 sẽ nằm ngay trong thư mục.
+
+Đừng xoá thư mục "_cong_cu" - đó là công cụ để Claude dựng video.

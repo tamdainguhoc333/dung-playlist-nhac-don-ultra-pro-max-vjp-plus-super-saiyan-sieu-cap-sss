@@ -1,0 +1,7 @@
+numpy
+pillow
+onnxruntime
+opencv-python-headless
+librosa
+scipy
+mutagen

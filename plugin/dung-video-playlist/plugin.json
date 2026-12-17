@@ -1,0 +1,11 @@
+{
+  "name": "dung-video-playlist",
+  "displayName": "Dựng Video Playlist",
+  "description": "Dựng video từ MP3 và ảnh nền ngay trên máy Windows (playlist có danh sách bài, playlist nền động, hoặc bài lẻ mẫu ost_bac), hỗ trợ nhân vật chuyển động nhẹ, lời bài hát, logo kênh, nút Suscríbete và viết tiêu đề/mô tả YouTube.",
+  "version": "1.2.0",
+  "suggestedPrompts": [
+    "Dựng video playlist từ nhạc và ảnh trong thư mục _dau_vao rồi render trên máy",
+    "Dựng video 1 bài mẫu ost_bac có nhân vật chuyển động nhẹ và viết mô tả YouTube",
+    "Tạo bộ ảnh nhân vật tách lớp với Nano Banana và dựng rig chuyển động nhẹ"
+  ]
+}

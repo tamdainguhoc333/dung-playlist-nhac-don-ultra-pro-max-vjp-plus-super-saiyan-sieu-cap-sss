@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+vidtool/mo_hinh/*.onnx
+_sao_luu/
+*.mp4
+*.mp3
+*.wav
+*.m4a
