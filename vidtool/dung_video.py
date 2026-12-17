@@ -241,9 +241,9 @@ def bg_fit(img, cfg):
 
 
 def text_layer(size, xy, text, fnt, anchor, stroke=0):
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, features
     m = Image.new("L", size, 0)
-    kw = {"features": ["lnum"]} if "Playfair" in str(getattr(fnt, "path", "")) else {}
+    kw = {"features": ["lnum"]} if ("Playfair" in str(getattr(fnt, "path", "")) and features.check("raqm")) else {}
     ImageDraw.Draw(m).text(xy, text, font=fnt, fill=255, anchor=anchor, stroke_width=stroke, stroke_fill=255, **kw)
     return m
 
@@ -555,10 +555,10 @@ def col(v):
 
 def spaced_mask(size, x, y, text, fnt, tracking, anchor="ms"):
     """Mask chu gian khoang (letter-spacing). anchor 'ms' = giua-baseline, 'ls' = trai-baseline."""
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, features
     m = Image.new("L", size, 0)
     d = ImageDraw.Draw(m)
-    kw = {"features": ["lnum"]} if "Playfair" in str(getattr(fnt, "path", "")) else {}
+    kw = {"features": ["lnum"]} if ("Playfair" in str(getattr(fnt, "path", "")) and features.check("raqm")) else {}
     widths = [d.textlength(c, font=fnt, **kw) for c in text]
     total = sum(widths) + tracking * max(0, len(text) - 1)
     cx = x - total / 2 if anchor == "ms" else (x - total if anchor == "rs" else x)
@@ -2728,6 +2728,12 @@ def tao_chuyen_dong(cfg, img, out_mp4, kh, decor=None, mask_path=None):
             h.update(hashlib.md5(Path(v_).read_bytes()).digest())
         except OSError:
             pass
+    for bp_ in (kw.get("bo_phan") or []):
+        if isinstance(bp_, dict) and bp_.get("anh_lop"):
+            try:
+                h.update(hashlib.md5(Path(bp_["anh_lop"]).read_bytes()).digest())
+            except OSError:
+                pass
     h.update(json.dumps([kw, bool(decor), cdm.PHIEN_BAN, OST_PHIEN_BAN, {k: cfg.get(k) for k in sorted(cfg) if k.startswith("ost_")}],
                         sort_keys=True, default=str).encode())
     key = h.hexdigest()
@@ -2765,6 +2771,10 @@ def chuyen_dong_opts(cfg):
         if isinstance(base.get("anh_phu"), dict):          # duong dan anh phu tinh tu thu muc file khung xuong
             base["anh_phu"] = {k: (str(v) if Path(v).is_absolute() else str(rp.parent / v))
                                for k, v in base["anh_phu"].items() if v}
+        if isinstance(base.get("bo_phan"), list):
+            for bp_ in base["bo_phan"]:
+                if isinstance(bp_, dict) and bp_.get("anh_lop") and not Path(bp_["anh_lop"]).is_absolute():
+                    bp_["anh_lop"] = str(rp.parent / bp_["anh_lop"])
         base.update(opts)
         opts = base
     if isinstance(opts.get("anh_phu"), dict):

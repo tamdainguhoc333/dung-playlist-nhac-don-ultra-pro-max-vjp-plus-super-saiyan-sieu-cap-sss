@@ -362,11 +362,12 @@ Chớp mắt: có (loại `mat`, từ 09/12/2026, người dùng yêu cầu). Kh
   - Kiểm tra chớp: crop mỗi mắt, phóng khoảng 1,5–2 lần, giữ đúng tỉ lệ (đừng resize khác tỉ lệ ngang/dọc, ảnh méo trông như mi bị lỗi).
   - Đo bằng `--soi` quanh từng mắt (vùng rộng 130–240 px). Kiểm bằng `--xem-vung`: cung xanh phải nằm đúng viền lông mi trên.
   - Ảnh mắt đang nhắm thì không thêm `mat`.
-- **Ảnh phụ (`anh_phu`) & bộ layer Live2D (từ quy trình thống nhất ở Bước 1):**
+- **Ảnh phụ (`anh_phu`) & bộ nhiều layer Live2D (`anh_lop`, `chuyen_dong.py` v5):**
+  - Không giới hạn số lượng layer: có thể tách riêng nhiều asset PNG nền trong suốt (vd `layer_mic_gia_do.png`, `layer_tay_phai.png`, `layer_tay_trai.png`, `layer_toc_phai.png`…) và gắn trực tiếp vào từng bộ phận trong `bo_phan` qua `"anh_lop": "ten_file.png"`, `"thu_tu": 10` (thứ tự chồng lớp z-order), và `"ngoai_nhan_vat": true` (cho đạo cụ như micro/chân mic không bị cắt bởi mặt nạ người IS-Net).
+  - Với chân micro đứng thẳng suốt khung hình có tay cầm: đặt chung `tam` ở dưới sàn (ngoài khung dưới, vd `[x, 1850]`), KHÔNG đặt `ghim` trên thân trụ cứng và KHÔNG chia nửa trên/nửa dưới; gán cùng `tam`, `bien_do`, `chu_ky`, `pha` cho cả `mic_va_gia_do` (`thu_tu: 10`) và `tay_phai` (`thu_tu: 20`) để cả cây micro và bàn tay lắc đồng bộ thành một khối liền mạch.
   - Ghi `"anh_phu": {"nen_sach": "...", "khong_lop": "...", "mat_nham": "..."}` trong file khung xương (đường dẫn tính từ thư mục file khung xương). Công cụ tự căn khớp (SIFT + homography) và chỉnh màu khớp ảnh gốc; kết quả `build` in số điểm khớp từng ảnh (`0` = không căn được).
-  - Nếu có layer PNG nền trong suốt (từ Nano Banana hoặc người dùng gửi): lấy viền alpha (`cv2.findContours` + `approxPolyDP` ~1,5 px, nới 3 px) làm `vung` cho bộ phận tương ứng (`tay_mic`, `chan_mic`). Thiếu ảnh phụ nào vẫn dựng được với phần đang có (vá đoán, biên độ nhỏ) và báo người dùng ảnh còn thiếu.
-  - Biên độ khuyến nghị khi có `anh_phu`: tóc 12 px; đầu 0,8° `nhun` 3; tay + mic 1,2° theo cách "Mic gắn chân" (`khung_xuong_mau/mic_chan_anh_phu.json`).
-  - Kiểm tra trước khi dùng: bản đồ khác biệt (ảnh phụ − ảnh gốc) chỉ sáng ở đúng vùng cần đổi; kiểm tra tay/mép vật ở 2 cực và mắt lúc chớp trước khi dựng video.
+  - Nếu dùng layer PNG mà không ghi `vung`, `chuyen_dong.py` v5 tự lấy khung bao từ kênh alpha. Thiếu ảnh phụ nào vẫn dựng được với phần đang có và báo người dùng ảnh còn thiếu.
+  - Kiểm tra trước khi dùng: bản đồ khác biệt (ảnh phụ − ảnh gốc) chỉ sáng ở đúng vùng cần đổi; kiểm tra tay/mép vật ở 2 cực (không còn bóng mờ nền phía sau) và mắt lúc chớp trước khi dựng video.
 - Vật đứng yên trước người (chân micro, giá nhạc): `"loai": "xoay", "tach_lop": true, "dung_yen": true, "bien_do": 0, "mem": 1`.
   - Lớp này cắt theo đa giác (kể cả phần nằm trên nền), nằm trên cùng và không nhúc nhích theo người.
   - Chỗ nó che (trên người và trên nền) tự vá, nên không có bóng ma.

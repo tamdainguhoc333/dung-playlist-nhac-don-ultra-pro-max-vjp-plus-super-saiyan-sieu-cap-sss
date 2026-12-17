@@ -21,7 +21,7 @@ from pathlib import Path
 MO_HINH = {"anh_that": "isnet-general-use", "ve": "isnet-anime"}
 URL = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/{}.onnx"
 HERE = Path(__file__).resolve().parent
-PHIEN_BAN = 4          # doi khi thuat toan doi -> du an tao lai clip (4: lop tach di tron khoi, ghim_xa)
+PHIEN_BAN = 5          # doi khi thuat toan doi -> du an tao lai clip (5: anh_lop RGBA, thu_tu, ngoai_nhan_vat)
 
 
 def _smooth(x):
@@ -256,7 +256,24 @@ def _chuan_bi_phan(p, h, w, L, sc):
     q = dict(MAC_DINH_PHAN.get(loai, MAC_DINH_PHAN["vai"]))
     q.update(p)
     q["loai"] = loai
-    poly = np.asarray(q["vung"], np.float32) * sc
+    lop_arr = None
+    if q.get("anh_lop"):
+        from PIL import Image
+        im_lop = Image.open(q["anh_lop"]).convert("RGBA")
+        if im_lop.size != (w, h):
+            im_lop = im_lop.resize((w, h), Image.LANCZOS)
+        lop_arr = np.asarray(im_lop)
+    if q.get("vung") is not None:
+        poly = np.asarray(q["vung"], np.float32) * sc
+    elif lop_arr is not None:
+        ys_a, xs_a = np.where(lop_arr[..., 3] > 12)
+        if len(xs_a):
+            poly = np.array([[xs_a.min(), ys_a.min()], [xs_a.max(), ys_a.min()],
+                             [xs_a.max(), ys_a.max()], [xs_a.min(), ys_a.max()]], np.float32)
+        else:
+            poly = np.array([[0, 0], [1, 0], [1, 1], [0, 1]], np.float32)
+    else:
+        raise ValueError(f"Bo phan '{q.get('ten', '')}' thieu vung va anh_lop")
     amp_px = float(q.get("bien_do", 0)) * (1 if loai in ("toc", "vai") else 0) * sc
     if loai == "xoay":
         tam_s = np.asarray(q["tam"], np.float32) * sc if q.get("tam") is not None else poly.mean(0)
@@ -269,7 +286,16 @@ def _chuan_bi_phan(p, h, w, L, sc):
     x1 = min(w, int(math.ceil(poly[:, 0].max())) + pad)
     y1 = min(h, int(math.ceil(poly[:, 1].max())) + pad)
     q["bbox"] = (x0, y0, x1, y1)
-    m = _poly_mask(poly - np.array([x0, y0], np.float32), y1 - y0, x1 - x0).astype(np.float32)
+    if lop_arr is not None:
+        a_crop = (lop_arr[y0:y1, x0:x1, 3].astype(np.float32) / 255.0)
+        if q.get("vung") is not None:
+            pm = _poly_mask(poly - np.array([x0, y0], np.float32), y1 - y0, x1 - x0).astype(np.float32)
+            m = a_crop * pm
+        else:
+            m = a_crop
+        q["_lop_rgba"] = np.dstack([lop_arr[y0:y1, x0:x1, :3].astype(np.float32) * m[..., None], m * 255.0]).astype(np.float32)
+    else:
+        m = _poly_mask(poly - np.array([x0, y0], np.float32), y1 - y0, x1 - x0).astype(np.float32)
     q["cung"] = m.copy()
     if mem > 0.5:
         m = cv2.GaussianBlur(m, (0, 0), mem / 2)
@@ -610,11 +636,17 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
     anh_phu = {k_: v_ for k_, v_ in (anh_phu or {}).items() if v_ is not None}
     info["anh_phu"] = {}
     if co_nv:
-        if anh_phu.get("nen_sach") is not None:      # nen that phia sau nhan vat (anh da xoa nguoi)
-            che = (cv2.dilate(R.astype(np.uint8), np.ones((31, 31), np.uint8)) == 0).astype(np.uint8) * 255
+        R_plate = R.copy()
+        for q in p_tach:
+            if q.get("dung_yen") or q.get("ngoai_nhan_vat") or q.get("anh_lop"):
+                x0, y0, x1, y1 = q["bbox"]
+                h_q = cv2.GaussianBlur(cv2.dilate((q["cung"] > 0.2).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32), (0, 0), 2.0)
+                R_plate[y0:y1, x0:x1] = np.maximum(R_plate[y0:y1, x0:x1], h_q)
+        if anh_phu.get("nen_sach") is not None:      # nen that phia sau nhan vat + cac lop ngoai nhan vat
+            che = (cv2.dilate((R_plate > 0.2).astype(np.uint8), np.ones((31, 31), np.uint8)) == 0).astype(np.uint8) * 255
             Bn, n_in = _can_khop(arr, _doc_anh(anh_phu["nen_sach"]), che)
             Bn = _khop_mau(arr, Bn, che > 0, 60 * sc)
-            f_ = R.astype(np.float32)[..., None]
+            f_ = R_plate.astype(np.float32)[..., None]
             plate = arr.astype(np.float32) * (1 - f_) + Bn * f_
             info["anh_phu"]["nen_sach"] = n_in
         else:
@@ -663,13 +695,16 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
             except Exception:
                 aK = a_s
             info["anh_phu"]["khong_lop"] = n_in
-        # bo phan tach lop: cat ra lop rieng, cho trong o lop nhan vat lay tu anh phu (hoac va tu xung quanh)
+        # bo phan tach lop: cat ra lop rieng (hoac dung anh_lop RGBA), cho trong o lop nhan vat lay tu anh phu
         for q in p_tach:
             x0, y0, x1, y1 = q["bbox"]
-            cut = cv2.GaussianBlur(q["cung"], (0, 0), 1.2)
-            if not q.get("dung_yen"):
-                cut = cut * a_s[y0:y1, x0:x1]
-            q["rgba"] = np.dstack([arr[y0:y1, x0:x1].astype(np.float32) * cut[..., None], cut * 255]).astype(np.float32)
+            if q.get("_lop_rgba") is not None:
+                q["rgba"] = q.pop("_lop_rgba")
+            else:
+                cut = cv2.GaussianBlur(q["cung"], (0, 0), 1.2)
+                if not q.get("dung_yen") and not q.get("ngoai_nhan_vat"):
+                    cut = cut * a_s[y0:y1, x0:x1]
+                q["rgba"] = np.dstack([arr[y0:y1, x0:x1].astype(np.float32) * cut[..., None], cut * 255]).astype(np.float32)
             if K is not None:
                 hole = cv2.dilate((q["cung"] > 0.5).astype(np.uint8), np.ones((9, 9), np.uint8)).astype(np.float32)
                 hole = cv2.GaussianBlur(hole, (0, 0), 1.5)
@@ -702,8 +737,9 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
     else:
         plate = arr.astype(np.float32)
         cy, cx = h / 2, w / 2
-    for q in p_tach:                                   # vat dung yen (chan micro...): xoa khoi nen, tranh bong ma
-        if not q.get("dung_yen"):
+    has_nen_sach = bool(anh_phu.get("nen_sach"))
+    for q in p_tach:                                   # vat dung yen / ngoai nhan vat / anh_lop: xoa khoi nen neu chua co nen_sach
+        if has_nen_sach or not (q.get("dung_yen") or q.get("ngoai_nhan_vat") or q.get("anh_lop")):
             continue
         x0, y0, x1, y1 = q["bbox"]
         hole = cv2.dilate((q["cung"] > 0.5).astype(np.uint8), np.ones((7, 7), np.uint8))
@@ -712,7 +748,7 @@ def tao_vong_lap(img, out_mp4, giay=12, fps=30, muc=1.0, loai="anh_that", hat=1.
             fill = cv2.inpaint(sub_, hole * 255, 7, cv2.INPAINT_TELEA).astype(np.float32)
             hf = hole.astype(np.float32)[..., None]
             plate[y0:y1, x0:x1] = plate[y0:y1, x0:x1] * (1 - hf) + fill * hf
-    p_tach.sort(key=lambda q: bool(q.get("dung_yen")))  # lop dung yen nam tren cung
+    p_tach.sort(key=lambda q: int(q.get("thu_tu", 100 if q.get("dung_yen") else 0)))  # sap xep theo thu_tu (z-order)
     plate_u8 = np.clip(plate, 0, 255).astype(np.uint8)
     lights = _tim_den(plate_u8, R, sc, den) if (den and den.get("tu_dong", True)) else []
     info["den"] = len(lights)
