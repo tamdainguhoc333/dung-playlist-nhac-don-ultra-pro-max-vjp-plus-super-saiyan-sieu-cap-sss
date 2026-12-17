@@ -194,7 +194,15 @@ Thư mục làm việc chuẩn trên máy Windows hiện tại:
 
 ## Lời bài hát, logo kênh, nút Suscríbete (mọi mẫu)
 
-**Lời bài hát.** Lời được vẽ bằng phụ đề ASS: `build` ghi `khung/loi.ass` và filter `ass=khung/loi.ass:fontsdir=khung/fonts`. Cách này không sinh hàng trăm ảnh PNG; mờ dần vào/ra 0,22/0,26 giây, mượt ở 30 hình/giây.
+**Lời bài hát.** Lời được vẽ bằng phụ đề ASS: `build` ghi `khung/loi.ass` và filter `ass=khung/loi.ass:fontsdir=khung/fonts`. Cách này không sinh hàng trăm ảnh PNG; mượt ở 30 hình/giây.
+
+Từ **v1.3.0**, phụ đề ASS mặc định dùng hiệu ứng **`karaoke_tan`** (trừ mẫu hộp `hop` giữ kiểu `thuong`):
+- `loi_hieu_ung`:
+  - `"karaoke_tan"` (mặc định): quét sáng từng từ theo độ dài (`\kf`) từ màu chờ dịu sang màu chữ chính, kết hợp trôi nhẹ lên trên (`\move`) và tan nhòe mờ dần cuối câu (`\t(\blur...)` + `\fad`).
+  - `"tan_mo"`: chỉ trôi nhẹ lên trên và tan nhòe mờ dần cuối câu (không quét sáng từng từ).
+  - `"thuong"`: kiểu v1.2.0 mờ vào/ra đơn giản (`\pos` + `\blur3\fad(220,260)`).
+- Tuỳ chỉnh hiệu ứng mới: `loi_mau_cho` (màu chữ chờ trước khi quét, mặc định `#DCDCDC`), `loi_mo_cho` (độ trong suốt chữ chờ `0..255`, mặc định `0x6A`), `loi_troi` (số px trôi lên trong một câu, mặc định `18`, `0` để đứng yên), `loi_nhoe_cuoi` (độ nhòe cuối câu, mặc định `7`).
+- Khi dùng `ost_bac` kèm `ost_thanh: [x0, x1]`, `loi_y_ost` tự đặt ở `856` và `loi_rong` tự thu gọn theo `x1` để lời nằm gọn trên thanh tiến trình mà không đè nhân vật/chân mic.
 
 Nguồn lời là file cùng tên cạnh MP3 (thứ tự `.khop.srt` → `.lrc` → `.srt` → `.vtt`), hoặc khoá `lyrics` trong từng bài. Tool tự trừ `trim_start`. Muốn ép độ lệch thì ghi `lyrics_offset`.
 
@@ -212,7 +220,7 @@ Bố cục (khoá `loi`, ghi `false` để tắt):
 | `canh` | Naile | Giữa chiều cao, cạnh trái (`loi_phia`: "phai" để sang phải), serif nghiêng lớn, 3 dòng | (chọn tay) |
 | `hop` | Bésame Mucho | CHỮ HOA Oswald trong hộp tối bo góc (vẽ bằng `\p1`) | (chọn tay) |
 
-Tinh chỉnh lời: `loi_co` (cỡ chữ ASS), `loi_le_duoi`, `loi_mau`, `loi_y`, `loi_rong`, `loi_nen_toi` (0 để bỏ lớp tối). Khoá cũ `lyrics_style` vẫn nhận: `thuong` = `duoi`.
+Tinh chỉnh lời: `loi_co` (cỡ chữ ASS), `loi_le_duoi`, `loi_mau`, `loi_y`, `loi_rong`, `loi_nen_toi` (0 để bỏ lớp tối), `loi_hieu_ung`, `loi_mau_cho`, `loi_mo_cho`, `loi_troi`, `loi_nhoe_cuoi`. Khoá cũ `lyrics_style` vẫn nhận: `thuong` = `duoi`.
 
 Lời tự tránh các phần khác:
 - Bỏ câu lời trùng thẻ mở đầu / thẻ tiêu đề.

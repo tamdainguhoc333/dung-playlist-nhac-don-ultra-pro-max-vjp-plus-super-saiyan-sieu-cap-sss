@@ -1693,7 +1693,13 @@ def loi_geometry(cfg, bo_cuc):
         g.update(an=2, x=W // 2, y=H - int(cfg.get("lyrics_margin", 62)) - 14, max_w=1440, fam="cond",
                  size=int(cfg.get("loi_co", 62)), min_size=40, upper=True, box=True)
     elif bo_cuc == "ost":                    # ost_bac: duoi dong phu, can trai, chu khong chan
-        g.update(an=1, x=124, y=int(cfg.get("loi_y_ost", 902)), max_w=int(cfg.get("loi_rong", 800)), fam="sans",
+        th = cfg.get("ost_thanh")
+        has_th = isinstance(th, (list, tuple)) and len(th) == 2
+        y_def = 856 if has_th else 878
+        max_w = int(cfg.get("loi_rong", 800))
+        if has_th and "loi_rong" not in cfg.get("_raw_keys", ()):
+            max_w = min(max_w, max(360, int(th[1]) - 124 - 16))
+        g.update(an=1, x=124, y=int(cfg.get("loi_y_ost", y_def)), max_w=max_w, fam="sans",
                  size=int(cfg.get("loi_co", 46)), min_size=32)
     else:                                    # duoi
         g.update(an=2, x=W // 2, y=H - int(cfg.get("loi_le_duoi", 66)), max_w=1500)
@@ -1770,13 +1776,21 @@ def write_lyrics_ass(out, cues, cfg, bo_cuc):
     g = loi_geometry(cfg, bo_cuc)
     fam = g["fam"]
     fn, family, ratio, desc, cap = LOI_FONT[fam]
-    color = _ass_col(hex_rgb(cfg.get("loi_mau", "#FFFAF0")))
+    eff = "thuong" if g["box"] else str(cfg.get("loi_hieu_ung", "karaoke_tan")).lower()
+    if eff not in ("karaoke_tan", "tan_mo", "thuong"):
+        eff = "karaoke_tan"
+    default_col = "#FFEAC8" if (bo_cuc == "ost" and eff != "thuong") else "#FFFAF0"
+    color = _ass_col(hex_rgb(cfg.get("loi_mau", default_col)))
+    sec_color = _ass_col(hex_rgb(cfg.get("loi_mau_cho", "#DCDCDC")), int(cfg.get("loi_mo_cho", 0x6A))) \
+        if eff == "karaoke_tan" else color
     halo = _ass_col((14, 10, 6), 0x50)
-    styles = [f"Style: Loi,{family},{g['size']},{color},{color},{halo},&H96000000,0,0,0,0,100,100,0,0,1,"
+    styles = [f"Style: Loi,{family},{g['size']},{color},{sec_color},{halo},&H96000000,0,0,0,0,100,100,0,0,1,"
               f"{0 if g['box'] else 3},{1 if g['box'] else 1.5},{g['an']},0,0,0,1"]
     if g["box"]:
         styles.append("Style: Hop,Loi Cond,20,&H69000000,&H69000000,&H00000000,&H00000000,0,0,0,0,100,100,0,0,"
                       "1,0,0,7,0,0,0,1")
+    troi = int(cfg.get("loi_troi", 18))
+    nhoe_cuoi = float(cfg.get("loi_nhoe_cuoi", 7))
     ev = []
     cues = sorted(cues)
     for i, (a, e, text) in enumerate(cues):
@@ -1789,10 +1803,36 @@ def write_lyrics_ass(out, cues, cfg, bo_cuc):
             text = text.upper()
         size, lines, widths = _loi_wrap(text, fam, g["size"], g["min_size"], g["max_w"], g["lines"])
         dur_ms = int((e - a) * 1000)
-        fi, fo = min(220, dur_ms // 4), min(260, dur_ms // 4)
-        body = "\\N".join(_ass_txt(l) for l in lines)
-        tag = f"{{\\an{g['an']}\\pos({int(g['x'])},{int(g['y'])})\\fs{size}{'' if g['box'] else chr(92) + 'blur3'}" \
-              f"\\fad({fi},{fo})}}"
+        if eff in ("karaoke_tan", "tan_mo"):
+            fi = min(240, dur_ms // 4)
+            fo = min(480, max(240, dur_ms // 4))
+            blur_start = max(0, dur_ms - fo - 40)
+            x0_, y0_ = int(g["x"]), int(g["y"])
+            pos_tag = f"\\move({x0_},{y0_ + troi // 2},{x0_},{y0_ - (troi - troi // 2)},0,{dur_ms})" \
+                if troi else f"\\pos({x0_},{y0_})"
+            t_tag = f"\\t({blur_start},{dur_ms},\\blur{nhoe_cuoi:g})" if nhoe_cuoi > 0 else ""
+            tag = f"{{\\an{g['an']}{pos_tag}\\fs{size}\\blur1.2\\fad({fi},{fo}){t_tag}}}"
+            if eff == "karaoke_tan":
+                sweep_cs = min(650, max(15, int((dur_ms / 10.0) * 0.82)))
+                line_words = [[w for w in l.split() if w] for l in lines]
+                flat = [(li, w) for li, ws in enumerate(line_words) for w in ws]
+                if flat:
+                    total_ch = sum(max(1, len(w)) for _, w in flat)
+                    alloc = [max(1, int(round(sweep_cs * max(1, len(w)) / total_ch))) for _, w in flat]
+                    alloc[-1] = max(1, alloc[-1] + (sweep_cs - sum(alloc)))
+                    buf = [[] for _ in lines]
+                    for (li, w), wcs in zip(flat, alloc):
+                        buf[li].append(f"{{\\kf{wcs}}}{_ass_txt(w)}")
+                    body = "\\N".join(" ".join(b) for b in buf)
+                else:
+                    body = "\\N".join(_ass_txt(l) for l in lines)
+            else:
+                body = "\\N".join(_ass_txt(l) for l in lines)
+        else:
+            fi, fo = min(220, dur_ms // 4), min(260, dur_ms // 4)
+            body = "\\N".join(_ass_txt(l) for l in lines)
+            tag = f"{{\\an{g['an']}\\pos({int(g['x'])},{int(g['y'])})\\fs{size}{'' if g['box'] else chr(92) + 'blur3'}" \
+                  f"\\fad({fi},{fo})}}"
         ev.append(f"Dialogue: 1,{_ass_t(a)},{_ass_t(e)},Loi,,0,0,0,,{tag}{body}")
         if g["box"]:
             n = len(lines)

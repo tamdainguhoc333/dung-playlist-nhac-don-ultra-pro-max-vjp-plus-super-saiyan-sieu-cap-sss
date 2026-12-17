@@ -1,12 +1,12 @@
-# Dựng Video Playlist (`dung-video-playlist`) v1.2.0
+# Dựng Video Playlist (`dung-video-playlist`) v1.3.0
 
-Plugin đóng gói skill dựng video nhạc từ MP3 + ảnh nền → MP4 trực tiếp trên máy Windows (kèm danh sách bài, playlist nền động, mẫu `ost_bac` v4 với quầng sáng tuỳ biến, chuyển động nhẹ `chuyen_dong.py` v4, lời bài hát ASS, logo kênh, nút Suscríbete, thumbnail và tiêu đề/mô tả YouTube).
+Plugin đóng gói skill dựng video nhạc từ MP3 + ảnh nền → MP4 trực tiếp trên máy Windows (kèm danh sách bài, playlist nền động, mẫu `ost_bac` v4 với quầng sáng tuỳ biến, chuyển động nhẹ `chuyen_dong.py` v5 đa lớp `anh_lop`, **lời bài hát ASS nâng cấp hiệu ứng chạy sáng từng từ `karaoke_tan` / `tan_mo` / `thuong`**, logo kênh, nút Suscríbete, thumbnail và tiêu đề/mô tả YouTube).
 
 ## Thành phần
 - **Skill:** `skills/dung-video-playlist/SKILL.md`
 
 ## Công cụ local trên máy
-- Bộ script & font: `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\` (`dung_video.py`, `chuyen_dong.py` v4, `fonts\`, `khung_xuong_mau\mic_chan_anh_phu.json`)
+- Bộ script & font: `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\` (`dung_video.py`, `chuyen_dong.py` v5, `fonts\`, `khung_xuong_mau\mic_chan_anh_phu.json`)
 - Thư mục đầu vào mặc định: `%USERPROFILE%\Videos\AI Music\Dung video\_dau_vao\`
 - Bộ nhận diện kênh: `%USERPROFILE%\Videos\AI Music\Dung video\Bo nhan dien kenh\Boleros con Canas\`
 - Mô hình tách nền IS-Net: `%USERPROFILE%\Videos\AI Music\Dung video\_cong_cu\mo_hinh\isnet-general-use.onnx`
