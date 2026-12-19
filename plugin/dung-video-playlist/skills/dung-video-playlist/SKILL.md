@@ -20,6 +20,8 @@ Muốn playlist **không có danh sách bài** (nền từng bài, tên bài hi�
 
 Từ 09/12/2026: **nhân vật chuyển động nhẹ** từ ảnh tĩnh (bồng bềnh, thở, tóc/áo lay như gió, bụi sáng bay lên) bật được cho MỌI mẫu bằng `"chuyen_dong": true`, và có **mẫu `ost_bac`** (học từ "Ascending - Liv: Empyrea OST") cho 1 bài hoặc playlist. Xem mục "Nhân vật chuyển động nhẹ và mẫu ost_bac".
 
+Từ 20/12/2026 (**v1.4.0**): **hiệu ứng mở đầu 10s giới thiệu kênh & chủ đề (`intro_kenh`)** bật được cho MỌI mẫu (phong cách cổ điển lãng mạn Bolero/Balada: nền mờ → biểu trưng kênh giữa khung kèm 4 tia chéo vàng mảnh → lấy nét dần → thẻ bài nhung tối viền vàng). Xem mục "Hiệu ứng mở đầu giới thiệu kênh & chủ đề (`intro_kenh`)".
+
 Từ 08/12/2026 skill KHÔNG còn hướng dẫn mẫu MV và video làm nền (người dùng đã bỏ). Người dùng chỉ đưa 1 bài: dùng mẫu `ost_bac` (`"mode": "bai_le"`) và nói rõ đã chọn mẫu đó. Người dùng đưa file video làm nền: hỏi lại họ muốn làm gì.
 
 ## Bảng chọn mẫu nhanh (học từ 13 video mẫu)
@@ -464,6 +466,49 @@ Dùng với `"mode": "bai_le"` (1 bài) hoặc `"mode": "playlist_dong"`. Chuy�
 - `render --t 20`: xem chữ hiện dần, trái tim chạy và nốt nhạc bay.
 - Kết quả build có bảng màu đã chọn; nền tối thì màu vân phải là vàng / cam / đỏ, không phải trắng.
 - Ảnh có logo nhãn hàng (áo đấu…) thì nhắc người dùng.
+
+### Hiệu ứng mở đầu giới thiệu kênh & chủ đề (`intro_kenh`)
+
+Bổ sung ngày 20/12/2026 (**v1.4.0**, `INTRO_KENH_PHIEN_BAN = 1`). Mở đầu 10 giây theo bố cục **nền mờ + biểu trưng giữa khung kèm 4 tia chéo → lấy nét mượt (rack-focus) → thẻ bài góc dưới trái**, thiết kế theo thẩm mỹ cổ điển lãng mạn (Bolero / Balada): vàng champagne, trắng ngà, *Great Vibes*, *Cormorant Garamond*, *Playfair Display Bold*, nhung tối viền vàng — **không** dùng neon, glitch hay kiểu EDM.
+
+**Cách bật (dùng được cho MỌI mẫu):**
+- Nhanh (tự lấy chữ từ `project.json` và `_cong_cu\kenh.json`): `"intro_kenh": true`
+- Tùy chỉnh chi tiết:
+  ```json
+  "intro_kenh": {
+    "dong_tren": "Boleros",
+    "chu_de": "NOCHES DE ROMANCE",
+    "ten_kenh": "BOLEROS CON CANAS",
+    "vong_cung": "CANCIONES PARA TODA LA VIDA",
+    "bieu_tuong": "tu_dong",
+    "tong": "co_dien",
+    "giay": 5.5,
+    "the_bai": true,
+    "the_bai_chinh": "Contigo en la Distancia",
+    "the_bai_phu": "BOLEROS CON CANAS"
+  }
+  ```
+
+**Các khóa tùy chọn:**
+- `dong_tren`: dòng trên cùng chữ viết tay *Great Vibes* (hoặc *Playfair Italic* ở tông `bac`). Mặc định lấy `title_line1` hoặc `"Baladas"`.
+- `chu_de`: dòng chủ đề CHỮ HOA giãn rộng (*Cormorant Garamond* thanh mảnh). Mặc định lấy `title_line2` / `subtitle` / `phu_de` kênh.
+- `ten_kenh`: tên kênh tâm điểm (*Playfair Display Bold* chuyển sắc vàng kim / bạc / đỏ rượu). Mặc định lấy `kenh.ten` hoặc tách khoảng trắng từ `handle`.
+- `vong_cung`: dòng chữ uốn vòng cung phía dưới biểu trưng. Mặc định lấy `kenh.phu_de` hoặc `"MÚSICA CON ALMA"`.
+- `bieu_tuong`: `"tu_dong"` (dùng đĩa tròn logo kênh viền vàng đôi nếu có ảnh kênh, không có thì `"tim_not"`), hoặc chọn tay `"logo"`, `"tim_not"`, `"dia_than"`, `"micro"`, `"khong"`.
+- `tong`: tự chọn theo mẫu (`"co_dien"` cho `ost_bac` tông ấm / `ost_vet_sang: "am"`, `"bac"` cho `ost_bac` nền sáng, `"sang"` cho `sang_lang_man`).
+- `giay`: thời lượng Pha A (mặc định `5.5` giây). Pha B (`the_bai`) kéo dài thêm `4.5` giây (tổng ~`10` giây).
+- `the_bai`: hiện thẻ bài lãng mạn ở góc dưới trái sau khi nền lấy nét. Mặc định `true` cho `bai_le`/`playlist_dong` thường, `false` cho `ost_bac` và 4 mẫu danh sách.
+- `the_bai_chinh`, `the_bai_phu`: chữ chính / phụ trên thẻ bài (mặc định tên bài đầu tiên & tên kênh).
+
+**Dòng thời gian & tránh chồng chéo:**
+- Pha A (`0` → `giay`): nền làm mờ 1/4 độ phân giải → 4 tia chéo vàng mảnh có hạt thoi nhỏ vươn êm → biểu trưng & chữ mờ dần vào kèm bụi sáng ấm → thu tia & tan mượt đúng lúc nền lấy nét.
+- Sau khi biểu trưng tan hẳn (`giay - 0.20`), tiêu đề chính, thanh sóng và tim chạy mới hiện dần vào (không đè lên nhau). Lời bài hát tự ẩn trong suốt `intro_kenh`.
+- Khi cần chép file dự án: kèm `khung\intro_kenh.mov` (và `khung\nen_intro.jpg` nếu có). Filter FFmpeg đảm bảo không có dấu cách / ngoặc kép (an toàn PowerShell 5.1).
+
+**Xem thử nhanh trên 1 ảnh (không cần MP3):**
+```powershell
+python -I dung_video.py intro-kenh <ảnh> [-o out.mp4] [--tong co_dien|bac|sang] [--dong-tren ...] [--chu-de ...] [--ten-kenh ...] [--vong-cung ...] [--the-bai --the-bai-chinh ... --the-bai-phu ...]
+```
 
 ## Playlist nền động (`"mode": "playlist_dong"`)
 

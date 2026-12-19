@@ -2,11 +2,12 @@
 
 Bộ **Antigravity Plugin + Công cụ Windows + Bộ nhận diện kênh** hoàn chỉnh để dựng video nhạc từ MP3 + ảnh nền → MP4 1080p trực tiếp trên máy Windows (không tốn token render cloud).
 
-## Tính năng nổi bật (`v1.3.0`)
+## Tính năng nổi bật (`v1.4.0`)
 - **4 mẫu Playlist có danh sách bài:** `tim_vang`, `album_co_dien`, `sang_lang_man`, `gospel_banner`.
 - **Playlist nền động (`playlist_dong`):** `bolero_tieu_de`, `bolero_mo_dau`.
 - **Mẫu `ost_bac` (v4) cho 1 bài hoặc playlist:** nhân vật chuyển động nhẹ, tự động chỉnh bảng màu theo độ sáng nền, giữ lưới `+` hai góc, hỗ trợ `ost_thanh` tránh đè chân mic, và **quầng sáng `ost_vet_sang` tuỳ biến đa dạng** (`"am"`, `"tu_dong"`, `"vang"`, `"hong"`, `"lanh"`, `"bokeh"`, hoặc object tuỳ chỉnh `{mau, manh, kieu, so, vi_tri}`).
 - **Chuyển động nhẹ từng bộ phận (`chuyen_dong.py` v5):** tách nhân vật bằng IS-Net, rig `toc`, `vai`, `xoay` (`tach_lop`, `ghim_xa`), `dung_yen`, `tho`, `mat` (`keo`/`anh`), hỗ trợ đa layer RGBA (`anh_lop`, `thu_tu`, `ngoai_nhan_vat`), tự khớp màu layer và `anh_phu` (tạo/chỉnh trực tiếp bằng **Nano Banana** trên Antigravity).
+- **Hiệu ứng mở đầu giới thiệu kênh & chủ đề (`intro_kenh`, `v1.4.0`):** mở đầu 10 giây phong cách cổ điển lãng mạn (nền mờ → biểu trưng kênh giữa khung kèm 4 tia chéo vàng mảnh & bụi sáng ấm → lấy nét mượt → thẻ bài nhung tối viền vàng / vào thẳng giao diện chính), tự khớp 3 tông (`co_dien`, `bac`, `sang`), tự lấy tên & logo kênh từ `kenh.json`, kèm lệnh xem thử nhanh `python -I dung_video.py intro-kenh <ảnh>`.
 - **Lời bài hát ASS nâng cấp (`v1.3.0`):** tự dựng phụ đề `.srt`/`.vtt`/`.lrc` với hiệu ứng mặc định `karaoke_tan` (chạy sáng từng từ `\kf` + trôi nhẹ lên trên + tan nhòe mờ dần cuối câu), tuỳ chọn `tan_mo` / `thuong` qua `loi_hieu_ung` (`loi_mau_cho`, `loi_mo_cho`, `loi_troi`, `loi_nhoe_cuoi`), và tự căn gọn vùng chữ theo `ost_thanh`.
 - **Bộ nhận diện kênh:** logo góc, nút `SUSCRÍBETE` định kỳ, `thumbnail.jpg` và `mo_ta_youtube.txt`.
 - **Render trực tiếp trên Windows:** chạy `python -I dung_video.py render` hoặc `Render video.bat` ngay trên máy.

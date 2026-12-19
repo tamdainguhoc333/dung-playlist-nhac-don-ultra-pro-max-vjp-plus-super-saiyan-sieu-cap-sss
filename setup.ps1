@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-Write-Host "=== Cai dat Dung Playlist / Nhac don (dung-video-playlist v1.3.0) ===" -ForegroundColor Cyan
+Write-Host "=== Cai dat Dung Playlist / Nhac don (dung-video-playlist v1.4.0) ===" -ForegroundColor Cyan
 
 function Refresh-Path {
     $machine = [Environment]::GetEnvironmentVariable("Path", "Machine")

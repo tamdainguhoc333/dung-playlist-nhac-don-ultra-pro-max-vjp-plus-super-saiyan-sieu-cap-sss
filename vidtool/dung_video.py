@@ -18,6 +18,8 @@ for _st in (sys.stdout, sys.stderr):  # console Windows: tranh loi in tieng Viet
         pass
 FONTS = HERE / "fonts"
 W, H = 1920, 1080
+VERSION = "1.4.0"
+INTRO_KENH_PHIEN_BAN = 1
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -915,9 +917,10 @@ def spectrum_box(cfg):
     return g
 
 
-def spectrum_filter(n, cfg, fps, trims=None, vin="[0:v]", aidx=None, vfmt="rgb24", lop=None, post=None):
+def spectrum_filter(n, cfg, fps, trims=None, vin="[0:v]", aidx=None, vfmt="rgb24", lop=None, post=None, ik=None):
     """vin: nhan hinh nen (mac dinh chuoi khung PNG o dau vao 0); aidx: chi so dau vao cua tung bai nhac.
-    lop: chi so dau vao lop theo thoi gian (nut dang ky...); post: filter ve sau cung (vd ass= loi bai hat)."""
+    lop: chi so dau vao lop theo thoi gian (nut dang ky...); post: filter ve sau cung (vd ass= loi bai hat).
+    ik: {'idx': intro_kenh.mov, 'giay': float, 'bg_idx': nen_intro.jpg|None}."""
     aidx = aidx or list(range(1, n + 1))
     on = spectrum_on(cfg)
     parts = []
@@ -968,6 +971,13 @@ def spectrum_filter(n, cfg, fps, trims=None, vin="[0:v]", aidx=None, vfmt="rgb24
     if post:
         parts.append(f"[{cur}]{post}[bg4]")
         cur = "bg4"
+    if ik is not None:
+        if ik.get("bg_idx") is not None:
+            parts += _intro_blur_parts(cur, "bg_ik", ik["giay"], fps, static_bg_idx=ik["bg_idx"])
+            cur = "bg_ik"
+        parts.append(f"[{ik['idx']}:v]format=yuva420p[ikv]")
+        parts.append(f"[{cur}][ikv]overlay=x=0:y=0:eof_action=pass[bg5]")
+        cur = "bg5"
     parts.append(f"[{cur}]format=yuv420p[v]")
     return ";".join(parts)
 
@@ -2205,6 +2215,513 @@ def make_particles(kinds, out_path, seconds=10, fps=25, w=960, h=540, seed=7):
     return out_path
 
 
+# ----------------------------------------------------------------------------- intro_kenh (mo dau 10s gioi thieu kenh & chu de)
+# Hoc bo cuc 10s dau cua xKito Music ("Alex Skrindo - Ease"):
+#   nen mo + bieu trung kenh/chu de o giua (co 4 tia cheo) -> lay net dan (rack-focus) -> the bai o goc duoi trai.
+# Da CHUYEN HOA hoan toan sang tham my co dien lang man (Bolero / Balada):
+#   vang champagne, trang nga, chu viet tay Great Vibes, serif Playfair/Garamond, nhung toi vien vang (khong neon/glitch EDM).
+def _ease_out_cubic(t):
+    t = max(0.0, min(1.0, t))
+    return 1.0 - (1.0 - t) ** 3
+
+
+def _ease_in_out_cubic(t):
+    t = max(0.0, min(1.0, t))
+    return 4 * t * t * t if t < 0.5 else 1.0 - ((-2 * t + 2) ** 3) / 2.0
+
+
+def _intro_palette(tong):
+    if tong == "bac":
+        return {
+            "vig": (16, 15, 28), "vig_a": 0.52,
+            "top": (246, 248, 255), "topic": (206, 214, 246),
+            "brand": "silver", "brand_rgb": (242, 245, 255), "brand_glow": (186, 198, 255),
+            "arc": (214, 222, 248), "ray": (222, 228, 255),
+            "dust": (228, 234, 255), "light": False,
+            "card_bg": (18, 20, 38, 192), "card_border": (202, 212, 248),
+            "card_bar": (224, 230, 255), "card_txt": (248, 250, 255),
+            "card_sub": (206, 216, 248), "card_sub_bg": (16, 18, 34, 175),
+            "disc_label": (118, 128, 196),
+            "ring": (210, 218, 248),
+        }
+    if tong == "sang":
+        return {
+            "vig": (248, 238, 222), "vig_a": 0.68,
+            "top": (118, 22, 34), "topic": (132, 82, 26),
+            "brand": "wine", "brand_rgb": (112, 20, 32), "brand_glow": (255, 246, 228),
+            "arc": (122, 74, 26), "ray": (176, 124, 42),
+            "dust": (208, 158, 72), "light": True,
+            "card_bg": (252, 246, 236, 212), "card_border": (176, 124, 42),
+            "card_bar": (126, 26, 38), "card_txt": (92, 18, 28),
+            "card_sub": (116, 72, 24), "card_sub_bg": (248, 240, 226, 200),
+            "disc_label": (146, 32, 46),
+            "ring": (176, 124, 42),
+        }
+    # mac dinh: "co_dien" (vang champagne / trang nga / nhung toi am)
+    return {
+        "vig": (14, 9, 6), "vig_a": 0.54,
+        "top": (255, 248, 232), "topic": (246, 224, 168),
+        "brand": "gold", "brand_rgb": (248, 222, 148), "brand_glow": (255, 210, 118),
+        "arc": (236, 212, 156), "ray": (238, 198, 112),
+        "dust": (255, 222, 142), "light": False,
+        "card_bg": (18, 12, 10, 194), "card_border": (232, 194, 108),
+        "card_bar": (238, 198, 108), "card_txt": (255, 248, 232),
+        "card_sub": (242, 214, 142), "card_sub_bg": (18, 12, 10, 182),
+        "disc_label": (186, 46, 54),
+        "ring": (234, 196, 108),
+    }
+
+
+def _intro_kenh_opts(cfg, default_the_bai=False):
+    raw = cfg.get("intro_kenh")
+    if not raw:
+        return None
+    o = raw if isinstance(raw, dict) else {}
+    k = cfg.get("_kenh") or {}
+    tracks = cfg.get("tracks") or []
+    if o.get("tong"):
+        tong = o["tong"]
+    elif cfg.get("kieu") == "ost_bac":
+        pal_ = cfg.get("_ost_pal_chinh") or {}
+        if cfg.get("ost_vet_sang") == "am" or pal_.get("ten") in ("vang", "cam", "do"):
+            tong = "co_dien"
+        else:
+            tong = "bac"
+    elif cfg.get("style") == "sang_lang_man":
+        tong = "sang"
+    else:
+        tong = "co_dien"
+    giay = max(3.0, float(o.get("giay", 5.5)))
+    the_bai = bool(o.get("the_bai", default_the_bai))
+    first_title = tracks[0]["title"] if tracks else (cfg.get("title") or "")
+    logo_path = kenh_logo_path(k) if k else None
+    bt = o.get("bieu_tuong", "tu_dong")
+    if bt == "tu_dong":
+        bt = "logo" if (logo_path and Path(logo_path).exists()) else "tim_not"
+    elif bt == "logo" and not (logo_path and Path(logo_path).exists()):
+        bt = "tim_not"
+    dong_tren = (o.get("dong_tren") if o.get("dong_tren") is not None else
+                 (cfg.get("title_line1") or "Baladas"))
+    chu_de = (o.get("chu_de") if o.get("chu_de") is not None else
+              (cfg.get("title_line2") or cfg.get("subtitle") or k.get("phu_de") or "ROMÁNTICAS"))
+    if o.get("ten_kenh") is not None:
+        ten_kenh = o["ten_kenh"]
+    elif k.get("ten"):
+        ten_kenh = k["ten"]
+    elif (cfg.get("handle") or "").strip():
+        hd_clean = (cfg.get("handle") or "").lstrip("@").strip()
+        ten_kenh = re.sub(r"([a-zà-ỹ])([A-ZÀ-Ỹ])", r"\1 \2", hd_clean)
+    else:
+        ten_kenh = "MÚSICA DEL ALMA"
+    vong_cung = (o.get("vong_cung") if o.get("vong_cung") is not None else
+                 (k.get("phu_de") or "MÚSICA CON ALMA"))
+    the_bai_chinh = o.get("the_bai_chinh") if o.get("the_bai_chinh") is not None else first_title
+    the_bai_phu = o.get("the_bai_phu") if o.get("the_bai_phu") is not None else (
+        k.get("ten") or cfg.get("subtitle") or "")
+    if the_bai and not str(the_bai_chinh).strip():
+        the_bai = False
+    total = (giay + 4.5) if the_bai else (giay + 0.3)
+    return {
+        "dong_tren": str(dong_tren).strip(),
+        "chu_de": str(chu_de).strip().upper(),
+        "ten_kenh": str(ten_kenh).strip().upper(),
+        "vong_cung": str(vong_cung).strip().upper(),
+        "bieu_tuong": bt,
+        "logo_path": str(logo_path) if (logo_path and Path(logo_path).exists()) else None,
+        "tong": tong,
+        "giay": giay,
+        "the_bai": the_bai,
+        "the_bai_chinh": str(the_bai_chinh).strip(),
+        "the_bai_phu": str(the_bai_phu).strip().upper(),
+        "total": total,
+    }
+
+
+def _arc_text_mask(size, cx, cy, r, text, fnt, start_deg=90, tracking=6):
+    """Mask chu chay theo vong cung duoi (tra ve anh L de to mau tuy y)."""
+    from PIL import Image, ImageDraw
+    m = Image.new("L", size, 0)
+    if not text:
+        return m
+    widths = [_txt_w(c, fnt) + tracking for c in text]
+    total = sum(widths)
+    ang = math.radians(start_deg) + (total / 2) / r
+    gsize = int(fnt.size * 2.2)
+    for c, w in zip(text, widths):
+        a = ang - (w / 2) / r
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        g = Image.new("L", (gsize, gsize), 0)
+        ImageDraw.Draw(g).text((gsize / 2, gsize / 2), c, font=fnt, fill=255, anchor="mm")
+        g = g.rotate(90 - math.degrees(a), resample=Image.BICUBIC)
+        m.paste(255, (int(x - gsize / 2), int(y - gsize / 2)), g)
+        ang -= w / r
+    return m
+
+
+def _intro_crop_layer(im):
+    """Cat lop RGBA ve bbox de ghep tung khung nhanh hon nhieu."""
+    bb = im.getbbox()
+    if not bb:
+        return None
+    return (im.crop(bb), bb[0], bb[1])
+
+
+def _intro_paste_crop(canvas, item, alpha=1.0, dx=0, dy=0):
+    if item is None or alpha <= 0.005:
+        return
+    im, x, y = item
+    if alpha < 0.995:
+        im = im.copy()
+        im.putalpha(im.split()[3].point(lambda v, a=alpha: int(v * a)))
+    canvas.alpha_composite(im, (int(x + dx), int(y + dy)))
+
+
+def _intro_build_rays(cx, cy, r_in, r_out, color, alpha=1.0):
+    """Ve 4 tia cheo thanh manh (thu nho dan ve phia ngoai) kem hat thoi vang nho o dau trong."""
+    from PIL import Image, ImageDraw, ImageFilter
+    im = Image_new()
+    if alpha <= 0.01 or r_out <= r_in + 4:
+        return im
+    d = ImageDraw.Draw(im)
+    # 4 goc cheo 42 do quanh tam (om lay bieu trung kieu xKito nhung thanh manh co dien)
+    angles_deg = (-138, -42, 42, 138)
+    for deg in angles_deg:
+        rad = math.radians(deg)
+        ca, sa = math.cos(rad), math.sin(rad)
+        nx, ny = -sa, ca
+        steps = 20
+        for s in range(steps):
+            u0, u1 = s / steps, (s + 1) / steps
+            rr0 = r_in + (r_out - r_in) * u0
+            rr1 = r_in + (r_out - r_in) * u1
+            # mo dan 2 dau, dam o phan trong gan bieu trung
+            seg_a = math.sin(math.pi * min(1.0, u0 * 1.15)) ** 0.7 * (1.0 - 0.65 * u0)
+            a_val = int(235 * alpha * max(0.0, seg_a))
+            if a_val < 3:
+                continue
+            d.line((cx + ca * rr0, cy + sa * rr0, cx + ca * rr1, cy + sa * rr1),
+                   fill=color + (a_val,), width=2)
+        # Hat thoi nho tinh te o dau trong tia
+        dx, dy = cx + ca * (r_in - 6), cy + sa * (r_in - 6)
+        ds = 4.5
+        d.polygon([(dx + ca * ds, dy + sa * ds), (dx + nx * ds * 0.7, dy + ny * ds * 0.7),
+                   (dx - ca * ds, dy - sa * ds), (dx - nx * ds * 0.7, dy - ny * ds * 0.7)],
+                  fill=color + (int(240 * alpha),))
+    glow = im.filter(ImageFilter.GaussianBlur(3))
+    out = Image_new()
+    out.alpha_composite(glow)
+    out.alpha_composite(im)
+    return out
+
+
+def _intro_lower_third(opts, pal):
+    """The bai goc duoi trai phong cach nhung toi vien vang co dien (thay cho thanh trang EDM)."""
+    from PIL import Image, ImageDraw, ImageFilter
+    im = Image_new()
+    x0, y0, bh = 74, 856, 70
+    title = opts["the_bai_chinh"]
+    sub = opts["the_bai_phu"]
+    is_bac = (opts["tong"] == "bac")
+    f_title = (fit_font("sans", title, 640, 32, weight=600, min_size=22) if is_bac
+               else fit_font("serif", title, 640, 36, weight=700, min_size=24))
+    tw = _txt_w(title, f_title, 0)
+    disc_d = 42
+    bw = int(max(360, min(840, tw + 46 + disc_d + 36)))
+    # Bong mem duoi thanh chinh
+    sh = Image_new()
+    sd = ImageDraw.Draw(sh)
+    sd.rounded_rectangle((x0 + 3, y0 + 6, x0 + bw + 3, y0 + bh + 6), radius=6, fill=(0, 0, 0, 110 if not pal["light"] else 55))
+    im.alpha_composite(sh.filter(ImageFilter.GaussianBlur(8)))
+    # Thanh chinh: nen nhung kinh + vien vang manh + thanh nhan ben trai
+    lay = Image_new()
+    ld = ImageDraw.Draw(lay)
+    ld.rounded_rectangle((x0, y0, x0 + bw, y0 + bh), radius=5, fill=pal["card_bg"],
+                         outline=pal["card_border"] + (215,), width=2)
+    ld.rectangle((x0, y0 + 4, x0 + 6, y0 + bh - 4), fill=pal["card_bar"] + (255,))
+    # Duong ke chi trang tri ben trong vien
+    ld.rectangle((x0 + 10, y0 + 6, x0 + bw - 6, y0 + bh - 6), outline=pal["card_border"] + (55,), width=1)
+    im.alpha_composite(lay)
+    # Chu ten bai
+    m_t = text_layer((W, H), (x0 + 28, y0 + bh / 2), title, f_title, "lm")
+    fx_mask(im, m_t, pal["card_txt"], shadow=0.0 if pal["light"] else 0.55, light=pal["light"])
+    # Dia than nho o mep phai thanh
+    dcx, dcy = x0 + bw - 22 - disc_d / 2, y0 + bh / 2
+    draw_vinyl(im, dcx, dcy, disc_d / 2, label=pal["disc_label"])
+    # The phu phia duoi mep trai (ten kenh / chu de)
+    sub_box = None
+    if sub:
+        f_sub = _fit("garamond" if not is_bac else "sans", sub, 520, 24 if not is_bac else 19,
+                     weight=600, tracking=3.5, min_size=15)
+        sw = _txt_w(sub, f_sub, f_sub.size * 0.16)
+        sx0, sy0, sh_h = x0, y0 + bh + 10, 36
+        sbw = int(sw + 36)
+        s_lay = Image_new()
+        sld = ImageDraw.Draw(s_lay)
+        sld.rounded_rectangle((sx0, sy0, sx0 + sbw, sy0 + sh_h), radius=4, fill=pal["card_sub_bg"],
+                              outline=pal["card_border"] + (190,), width=1)
+        im.alpha_composite(s_lay)
+        m_s, _ = spaced_mask((W, H), sx0 + 18, sy0 + sh_h / 2 + f_sub.size * 0.34,
+                             sub, f_sub, f_sub.size * 0.16, anchor="ls")
+        fx_mask(im, m_s, pal["card_sub"], shadow=0.0 if pal["light"] else 0.4, light=pal["light"])
+        sub_box = (sx0, sy0, sx0 + sbw, sy0 + sh_h)
+    return im, (x0, y0, x0 + bw, y0 + bh), sub_box
+
+
+def make_intro_kenh(cfg, out_path, opts, fps=30):
+    """Tao clip RGBA trong suot intro_kenh.mov (dong nhat 1920x1080, PNG alpha).
+    Pha A (0 .. giay): bieu trung kenh & chu de o giua kem 4 tia cheo vang & bui sang am.
+    Pha B (giay+0.25 .. total, tuy chon): the bai o goc duoi trai."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    pal = _intro_palette(opts["tong"])
+    is_bac = (opts["tong"] == "bac")
+    cx, cy = W // 2, 520
+    # 1) Vignette am mem phia sau chu (lam noi bieu trung giua nen mo)
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    rn = np.sqrt(((xx - cx) / (W * 0.56)) ** 2 + ((yy - cy) / (H * 0.58)) ** 2)
+    vig_k = np.clip(0.55 + 0.55 * (rn ** 1.4), 0.0, 1.0) * pal["vig_a"]
+    if pal["light"]:
+        vig_k = np.clip(0.75 - 0.12 * rn, 0.35, 0.85) * pal["vig_a"]
+    vig_arr = np.zeros((H, W, 4), dtype=np.uint8)
+    vig_arr[..., :3] = pal["vig"]
+    vig_arr[..., 3] = (vig_k * 255).astype(np.uint8)
+    vig_full = Image.fromarray(vig_arr, "RGBA")
+
+    # 2) Dung tung lop chu tinh (chi dung 1 lan, sau do cat bbox de ghep sieu nhanh)
+    # Dong 1: chu viet tay / thanh manh
+    lay_top = None
+    if opts["dong_tren"]:
+        l1 = Image_new()
+        if is_bac:
+            f1 = fit_font("serif_italic", opts["dong_tren"], 720, 62, weight=500, min_size=36)
+        else:
+            f1 = fit_font("script", opts["dong_tren"], 760, 82, min_size=46)
+        m1 = text_layer((W, H), (cx, 358), opts["dong_tren"], f1, "ms")
+        fx_mask(l1, m1, pal["top"], shadow=0.0 if pal["light"] else 0.72,
+                glow=(pal["brand_glow"], 12, 0.22 if not pal["light"] else 0.0), light=pal["light"])
+        lay_top = _intro_crop_layer(l1)
+
+    # Dong 2: chu de gian rong (Garamond nhe / sans manh)
+    lay_topic = None
+    if opts["chu_de"]:
+        l2 = Image_new()
+        fam2 = "sans" if is_bac else "garamond"
+        w2 = 300 if is_bac else 500
+        f2 = _fit(fam2, opts["chu_de"], 900, 52 if is_bac else 58, weight=w2, tracking=14, min_size=26)
+        tr2 = f2.size * (0.28 if is_bac else 0.26)
+        m2, _ = spaced_mask((W, H), cx, 434, opts["chu_de"], f2, tr2, "ms")
+        fx_mask(l2, m2, pal["topic"], shadow=0.0 if pal["light"] else 0.7, light=pal["light"])
+        lay_topic = _intro_crop_layer(l2)
+
+    # Dong 3: ten kenh (tam diem, Playfair Bold vang kim / bac / do ruou)
+    lay_brand = None
+    if opts["ten_kenh"]:
+        l3 = Image_new()
+        fam3 = "serif"
+        f3 = _fit(fam3, opts["ten_kenh"], 1080, 88, weight=700, tracking=6, min_size=40)
+        tr3 = f3.size * 0.07
+        m3, _ = spaced_mask((W, H), cx, 530, opts["ten_kenh"], f3, tr3, "ms")
+        if pal["brand"] == "gold":
+            _gold_mask(l3, m3, glow=pal["brand_glow"], glow_r=14, glow_a=0.36, shadow=0.82)
+        elif pal["brand"] == "silver":
+            fx_mask(l3, m3, pal["brand_rgb"], shadow=0.78, glow=(pal["brand_glow"], 14, 0.35))
+        else:
+            fx_mask(l3, m3, pal["brand_rgb"], shadow=0.25, glow=(pal["brand_glow"], 10, 0.45), light=True)
+        lay_brand = _intro_crop_layer(l3)
+
+    # Bieu trung o duoi ten kenh (logo tron vien vang hoac _emblem tim_not / dia_than / micro)
+    lay_icon = None
+    bt = opts["bieu_tuong"]
+    icy = 640
+    if bt != "khong":
+        li = Image_new()
+        if bt == "logo" and opts["logo_path"]:
+            d = 108
+            disc = _logo_disc(opts["logo_path"], d)
+            sh = Image_new()
+            ImageDraw.Draw(sh).ellipse((cx - d / 2 + 2, icy - d / 2 + 5, cx + d / 2 + 2, icy + d / 2 + 5),
+                                       fill=(0, 0, 0, 145))
+            li.alpha_composite(sh.filter(ImageFilter.GaussianBlur(7)))
+            li.alpha_composite(disc, (int(cx - d / 2), int(icy - d / 2)))
+            # Vong vien vang doi quanh dia tron
+            rm = Image.new("L", (W, H), 0)
+            rd = ImageDraw.Draw(rm)
+            rd.ellipse((cx - d / 2 - 2, icy - d / 2 - 2, cx + d / 2 + 2, icy + d / 2 + 2), outline=255, width=2)
+            rd.ellipse((cx - d / 2 - 9, icy - d / 2 - 9, cx + d / 2 + 9, icy + d / 2 + 9), outline=175, width=1)
+            paste_color(li, rm, pal["ring"], 0.92)
+        else:
+            kind = bt if bt in ("tim_not", "micro", "dia_than") else "tim_not"
+            if pal["brand"] == "gold":
+                _emblem(li, kind, cx, icy, 84)
+            else:
+                em = Image_new()
+                _emblem(em, kind, cx, icy, 84)
+                em_a = em.split()[3]
+                fx_mask(li, em_a, pal["brand_rgb"], shadow=0.0 if pal["light"] else 0.55,
+                        glow=(pal["brand_glow"], 12, 0.30 if not pal["light"] else 0.0), light=pal["light"])
+        lay_icon = _intro_crop_layer(li)
+
+    # Vong cung duoi (vd "BOLEROS Y BALADAS")
+    lay_arc = None
+    if opts["vong_cung"]:
+        la = Image_new()
+        f_arc = _fit("garamond" if not is_bac else "sans", opts["vong_cung"], 520,
+                     27 if not is_bac else 22, weight=600, tracking=8, min_size=16)
+        m_arc = _arc_text_mask((W, H), cx, 505, 252, opts["vong_cung"], f_arc, start_deg=90, tracking=11)
+        fx_mask(la, m_arc, pal["arc"], shadow=0.0 if pal["light"] else 0.65,
+                glow=(pal["brand_glow"], 6, 0.20 if not pal["light"] else 0.0), light=pal["light"])
+        lay_arc = _intro_crop_layer(la)
+
+    # The bai o goc duoi trai (Pha B)
+    lay_card = None
+    card_box = sub_box = None
+    if opts["the_bai"]:
+        card_im, card_box, sub_box = _intro_lower_third(opts, pal)
+        lay_card = _intro_crop_layer(card_im)
+
+    # Hat bui sang am bay cham (co dinh seed cho dep)
+    rng = np.random.default_rng(2026)
+    motes = [{"x": float(rng.uniform(220, W - 220)), "y": float(rng.uniform(200, H - 160)),
+              "r": float(rng.uniform(1.4, 3.8)), "vy": float(rng.uniform(14, 32)),
+              "amp": float(rng.uniform(8, 22)), "ph": float(rng.uniform(0, 6.28)),
+              "a": float(rng.uniform(0.28, 0.72))} for _ in range(20)]
+
+    giay = opts["giay"]
+    total = opts["total"]
+    out_path = Path(out_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    cmd = ["ffmpeg", "-hide_banner", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba",
+           "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-c:v", "png", "-pix_fmt", "rgba", str(out_path)]
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+    nfr = int(round(total * fps))
+    fade_out_st = giay - 1.45
+    fade_out_en = giay - 0.15
+
+    # Cache tia cheo theo do dai da lam tron de khoi ve lai lien tuc
+    ray_cache = {}
+    for fi in range(nfr):
+        t = fi / fps
+        fr = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        # ---- Pha A: Vignette + bieu trung + tia cheo + bui sang
+        if t < giay + 0.1:
+            if t < 0.60:
+                va = _ease_out_cubic(t / 0.60)
+            elif t < fade_out_st:
+                va = 1.0
+            else:
+                va = 1.0 - _ease_in_out_cubic((t - fade_out_st) / max(0.2, fade_out_en - fade_out_st))
+            if va > 0.005:
+                if va < 0.995:
+                    vf = vig_full.copy()
+                    vf.putalpha(vf.split()[3].point(lambda v, a=va: int(v * a)))
+                    fr.alpha_composite(vf)
+                else:
+                    fr.alpha_composite(vig_full)
+
+            # He so tat chung khi lay net (rack-focus)
+            ex = 1.0 if t < fade_out_st else (
+                1.0 - _ease_in_out_cubic((t - fade_out_st) / max(0.2, fade_out_en - fade_out_st)))
+
+            # Bui sang vang am troi nhe
+            if ex > 0.01 and t > 0.2:
+                da = min(1.0, (t - 0.2) / 0.7) * ex
+                dl = Image_new()
+                dd = ImageDraw.Draw(dl)
+                for mt in motes:
+                    mx = mt["x"] + mt["amp"] * math.sin(t * 0.9 + mt["ph"])
+                    my = mt["y"] - mt["vy"] * t
+                    rr = mt["r"]
+                    ma = int(255 * mt["a"] * da * (0.55 + 0.45 * math.sin(t * 2.2 + mt["ph"])))
+                    if ma > 4:
+                        dd.ellipse((mx - rr * 2.2, my - rr * 2.2, mx + rr * 2.2, my + rr * 2.2),
+                                   fill=pal["dust"] + (int(ma * 0.30),))
+                        dd.ellipse((mx - rr, my - rr, mx + rr, my + rr), fill=pal["dust"] + (ma,))
+                fr.alpha_composite(dl)
+
+            # 4 tia cheo thanh manh vươn ra roi thu ve
+            if 0.45 < t < fade_out_en:
+                rp_in = _ease_out_cubic((t - 0.45) / 0.95)
+                rp_out = 1.0 if t < fade_out_st else (1.0 - _ease_in_out_cubic((t - fade_out_st) / max(0.2, fade_out_en - fade_out_st)))
+                rp = rp_in * rp_out
+                if rp > 0.02:
+                    r_key = round(rp, 2)
+                    if r_key not in ray_cache:
+                        r_out = 304 + 175 * r_key
+                        ray_cache[r_key] = _intro_crop_layer(
+                            _intro_build_rays(cx, cy, 298, r_out, pal["ray"], min(1.0, r_key * 1.15)))
+                    _intro_paste_crop(fr, ray_cache[r_key], 1.0)
+
+            # Ten kenh + bieu trung + dong tren + chu de + vong cung (truot nhe & mo dan am ap)
+            p_brand = _ease_out_cubic((t - 0.65) / 0.80) * ex
+            p_icon = _ease_out_cubic((t - 0.80) / 0.80) * ex
+            p_top_in = _ease_out_cubic((t - 0.85) / 0.80)
+            p_top = p_top_in * ex
+            p_topic = _ease_out_cubic((t - 0.95) / 0.75) * ex
+            p_arc = _ease_out_cubic((t - 1.05) / 0.75) * ex
+
+            _intro_paste_crop(fr, lay_top, p_top, dy=(1.0 - p_top_in) * 14)
+            _intro_paste_crop(fr, lay_topic, p_topic, dy=(1.0 - _ease_out_cubic((t - 0.95) / 0.75)) * 10)
+            _intro_paste_crop(fr, lay_brand, p_brand)
+            _intro_paste_crop(fr, lay_icon, p_icon, dy=(1.0 - _ease_out_cubic((t - 0.80) / 0.80)) * -8)
+            _intro_paste_crop(fr, lay_arc, p_arc)
+
+        # ---- Pha B: The bai o goc duoi trai (hien em sau khi nen da lay net)
+        if lay_card is not None:
+            t0 = giay + 0.15
+            t_end = total
+            if t0 <= t < t_end:
+                # Duong ke chi vang ve tu trai sang phai ngay tren thanh chinh
+                if card_box:
+                    lp = _ease_out_cubic((t - t0) / 0.55)
+                    l_ex = 1.0 if t < t_end - 0.85 else (1.0 - _ease_in_out_cubic((t - (t_end - 0.85)) / 0.85))
+                    lx0, ly0, lx1, _ = card_box
+                    cur_lx1 = lx0 + (lx1 - lx0) * lp
+                    if cur_lx1 > lx0 + 2 and l_ex > 0.01:
+                        ld = ImageDraw.Draw(fr)
+                        ld.line((lx0, ly0 - 9, cur_lx1, ly0 - 9),
+                                fill=pal["card_border"] + (int(215 * l_ex),), width=2)
+                # The bai mo & truot nhe trai -> phai
+                t_card = t0 + 0.25
+                if t >= t_card:
+                    cp = _ease_out_cubic((t - t_card) / 0.75)
+                    c_ex = 1.0 if t < t_end - 0.85 else (1.0 - _ease_in_out_cubic((t - (t_end - 0.85)) / 0.85))
+                    ca = min(1.0, cp * 1.25) * c_ex
+                    if ca > 0.005:
+                        cim, cx0, cy0 = lay_card
+                        cw = max(1, int(cim.width * (0.08 + 0.92 * cp)))
+                        sub_im = cim.crop((0, 0, cw, cim.height))
+                        if ca < 0.995:
+                            sub_im = sub_im.copy()
+                            sub_im.putalpha(sub_im.split()[3].point(lambda v, a=ca: int(v * a)))
+                        fr.alpha_composite(sub_im, (cx0, cy0))
+        proc.stdin.write(fr.tobytes())
+    proc.stdin.close()
+    rc = proc.wait()
+    if rc != 0:
+        raise RuntimeError(f"FFmpeg loi khi tao intro_kenh.mov (ma {rc})")
+    return out_path
+
+
+def _intro_blur_parts(src_lab, out_lab, giay, fps, static_bg_idx=None):
+    """Doan filter lam mo nen 1/4 do phan giai -> lay net dan (rack-focus) khop Pha A cua intro_kenh.
+    Khong chua dau cach hoac ngoac kep (an toan cho PowerShell 5.1)."""
+    st = max(0.5, float(giay) - 1.40)
+    d = 1.25
+    if static_bg_idx is not None:
+        return [
+            f"[{static_bg_idx}:v]fps={fps},scale=480:270,gblur=sigma=8,scale={W}:{H},"
+            f"format=yuva420p,fade=t=out:st={st:.2f}:d={d:.2f}:alpha=1[ikb]",
+            f"[{src_lab}][ikb]overlay=x=0:y=0:eof_action=pass[{out_lab}]",
+        ]
+    return [
+        f"[{src_lab}]split[ikm][iksrc]",
+        f"[iksrc]trim=0:{float(giay) + 0.25:.2f},setpts=PTS-STARTPTS,scale=480:270,gblur=sigma=8,"
+        f"scale={W}:{H},format=yuva420p,fade=t=out:st={st:.2f}:d={d:.2f}:alpha=1[ikb]",
+        f"[ikm][ikb]overlay=x=0:y=0:eof_action=pass[{out_lab}]",
+    ]
+
+
+
 # ----------------------------------------------------------------------------- mau "ost_bac" (+ chuyen dong nhe)
 # Hoc tu "Punishing: Gray Raven | Ascending - Liv: Empyrea OST" (JC6Qi6ofShE):
 #   - tong bac / tim nhat, nhan vat o nua phai CHUYEN DONG NHE (bong benh, tho, toc - vai lay theo gio)
@@ -3081,6 +3598,9 @@ def dong_filter(cfg, D, st, inp, bg_parts, trims, seg_fade_audio=True):
     parts.append(f"{src}afade=t=out:st={fo_st:.2f}:d={fo:.2f}" + (",asplit=2[a][avis]" if split else "[a]"))
     parts += bg_parts
     cur = "bg"
+    if inp.get("intro_kenh") is not None:
+        parts += _intro_blur_parts("bg", "bg_ik", inp["intro_giay"], fps)
+        cur = "bg_ik"
     n = 0
 
     def ov(src_lab, x=0, y=0, extra=""):
@@ -3093,7 +3613,11 @@ def dong_filter(cfg, D, st, inp, bg_parts, trims, seg_fade_audio=True):
         parts.append(f"[{inp['hat']}:v]format=yuva420p,scale={W}:{H}[hat]")
         ov("hat", extra=":shortest=0:eof_action=repeat")
     if inp.get("ov") is not None:
-        if st.get("ost"):            # chu hien dan sau khi hinh len (nhu video goc)
+        if inp.get("intro_kenh") is not None:   # cho bieu trung giua tan han roi moi hien tieu de / logo goc
+            ov_st = max(0.8, float(inp["intro_giay"]) - 0.20)
+            parts.append(f"[{inp['ov']}:v]format=rgba,fps={fps},fade=t=in:st={ov_st:.2f}:d=1.1:alpha=1[ovf]")
+            ov("ovf", extra=":format=yuv420")
+        elif st.get("ost"):            # chu hien dan sau khi hinh len (nhu video goc)
             parts.append(f"[{inp['ov']}:v]format=rgba,fps={fps},fade=t=in:st=0.8:d=1.4:alpha=1[ovf]")
             ov("ovf", extra=":format=yuv420")
         else:
@@ -3117,12 +3641,16 @@ def dong_filter(cfg, D, st, inp, bg_parts, trims, seg_fade_audio=True):
         gen_h = int(sh / 0.47)
         overlap = 1 - (48000 / fps) / 4096
         r, gg, b = (v / 255 for v in hex_rgb(cfg.get("spectrum_color", cfg["accent"])))
+        ik_fade = ""
+        if inp.get("intro_kenh") is not None:
+            ik_st = max(0.5, float(inp["intro_giay"]) - 0.20)
+            ik_fade = f"fade=t=in:st={ik_st:.2f}:d=1.0:alpha=1,"
         parts.append(f"[avis]highpass=f=80,treble=g=24:f=800,volume=-8dB,"
                      f"showfreqs=s={bars + 12}x{gen_h}:mode=bar:ascale=log:fscale=log:win_size=4096:rate={fps}:"
                      f"overlap={overlap:.6f}:averaging=2:cmode=combined:colors=white,crop={bars}:{sh}:8:0,"
                      f"scale={sw}x{sh}:flags=neighbor,drawgrid=w={step}:h=1000:t={gap}:c=black@1,"
                      f"colorkey=black:0.05:0,colorchannelmixer=rr={r:.3f}:gg={gg:.3f}:bb={b:.3f},"
-                     f"colorchannelmixer=aa={float(cfg.get('spectrum_alpha', 0.9)):.2f},split[s1][s2]")
+                     f"colorchannelmixer=aa={float(cfg.get('spectrum_alpha', 0.9)):.2f},{ik_fade}split[s1][s2]")
         parts.append("[s2]boxblur=6:1[glow]")
         ov("glow", g["spec_x"], g["spec_y"])
         ov("s1", g["spec_x"], g["spec_y"])
@@ -3130,11 +3658,15 @@ def dong_filter(cfg, D, st, inp, bg_parts, trims, seg_fade_audio=True):
         g = ost_geometry(cfg)
         x0, x1, by = g["bar_x0"], g["bar_x1"], g["bar_y"]
         bw = x1 - x0
+        ik_en = ""
+        if inp.get("intro_kenh") is not None:
+            ik_st = max(0.5, float(inp["intro_giay"]) - 0.20)
+            ik_en = f":enable='gte(t,{ik_st:.2f})'"
         parts.append(f"color=c=white:s={bw}x3:r={fps}:d={Ds},format=rgba,"
                      f"geq=r='245':g='247':b='255':a='235*lt(X,W*T/{Ds})'[pb]")
-        ov("pb", x0, by)
+        ov("pb", x0, by, extra=ik_en)
         if inp.get("sao") is not None:
-            ov(f"{inp['sao']}:v", f"'{x0}+{bw}*t/{Ds}-32'", by + 1 - 32)
+            ov(f"{inp['sao']}:v", f"'{x0}+{bw}*t/{Ds}-32'", by + 1 - 32, extra=ik_en)
     elif st["progress"]:
         g = single_geometry(cfg)
         x0, x1, by = g["bar_x0"], g["bar_x1"], g["bar_y"]
@@ -3155,6 +3687,9 @@ def dong_filter(cfg, D, st, inp, bg_parts, trims, seg_fade_audio=True):
         n += 1
         parts.append(f"[{cur}]{inp['ass']}[w{n}]")
         cur = f"w{n}"
+    if inp.get("intro_kenh") is not None:
+        parts.append(f"[{inp['intro_kenh']}:v]format=yuva420p[ikv]")
+        ov("ikv", extra=":eof_action=pass")
     parts.append(f"[{cur}]fade=t=in:st=0:d={float(cfg.get('fade_in', 1.5)):.2f},"
                  f"fade=t=out:st={fo_st:.2f}:d={fo:.2f},format=yuv420p[v]")
     f = ";".join(parts)
@@ -3382,6 +3917,13 @@ def cmd_build_dong(cfg, args):
         if not cues:
             print("CANH BAO: chua co file loi (.lrc/.srt/.vtt) canh file nhac -> video khong co loi.", file=sys.stderr)
     busy = []                                       # khung mo dau / the tieu de: loi khong de len
+    ik_opts = _intro_kenh_opts(cfg, default_the_bai=(not st.get("ost")))
+    if ik_opts:
+        busy.append((0.0, ik_opts["total"]))
+        make_intro_kenh(cfg, kh / "intro_kenh.mov", ik_opts, fps=fps)
+        inp["intro_kenh"] = len(inputs)
+        inp["intro_giay"] = ik_opts["giay"]
+        inputs.append({"type": "video", "file": "khung/intro_kenh.mov", "loop": False})
     if st.get("intro_card"):
         busy.append((0.8, float(cfg.get("intro_seconds", 14))))
     if st.get("title_card"):
@@ -3454,7 +3996,9 @@ def cmd_build_dong(cfg, args):
     if st.get("title_card"):
         events.append({"start": 2.0, "end": 8.5, "img": img_title_card(cfg), "fi": 1.0, "fo": 1.0})
     if st.get("intro_card"):
-        events.append({"start": 0.8, "end": float(cfg.get("intro_seconds", 14)), "img": img_intro_card(cfg),
+        ik_st = ik_opts["total"] + 0.3 if ik_opts else 0.8
+        ik_en = max(ik_st + 4.0, float(cfg.get("intro_seconds", 14)))
+        events.append({"start": ik_st, "end": ik_en, "img": img_intro_card(cfg),
                        "fi": 1.0, "fo": 1.2})
     if st.get("callouts") and multi:
         if cues and "callout_day" not in cfg:   # co loi o sat day -> dua ten bai len cao hon
@@ -3465,13 +4009,17 @@ def cmd_build_dong(cfg, args):
             if cfg.get("callout_side"):
                 side = cfg["callout_side"]
             img = img_callout(t["title"], vars_[i % len(vars_)], side, cfg, idx=i)
-            events.append({"start": starts[i] + 1.8, "end": starts[i] + 1.8 + float(cfg.get("callout_seconds", 9)),
+            cs = starts[i] + 1.8
+            if i == 0 and ik_opts and cs < ik_opts["total"] + 0.5:
+                cs = ik_opts["total"] + 0.5
+            events.append({"start": cs, "end": cs + float(cfg.get("callout_seconds", 9)),
                            "img": img, "fi": 0.5, "fo": 0.6})
     if st.get("ost") and multi and cfg.get("_ost"):
         o_ = cfg["_ost"]
         for i, t in enumerate(tracks):
             img = ost_sub_layer(f"{i + 1:02d} · {t['title']}", o_["mw"], o_["title"], o_["mw"])
-            events.append({"start": starts[i] + (2.2 if i == 0 else 0.4), "end": starts[i] + durs[i] - 0.3,
+            ev_st = (ik_opts["giay"] + 0.3 if (i == 0 and ik_opts) else starts[i] + (2.2 if i == 0 else 0.4))
+            events.append({"start": ev_st, "end": starts[i] + durs[i] - 0.3,
                            "img": img, "fi": 0.6, "fo": 0.5})
     n_sub = 0
     if sub_on(cfg):
@@ -3570,6 +4118,7 @@ def cmd_build_dong(cfg, args):
                       "output": out_name, "backgrounds": clips_info, "timed_images": n_img,
                       "events": len(events), "pc_folder_name": ascii_slug(cfg.get("output_name") or cfg.get("title", "")),
                       "kenh": k.get("ten"), "logo": corner if logo_img is not None else None, "nut_dang_ky": n_sub,
+                      "intro_kenh": bool(ik_opts),
                       "loi_bo_cuc": bo_cuc if cues else None, "loi_cau": len(cues),
                       "bai_co_loi": f"{sum(lyr_found)}/{len(tracks)}" if bo_cuc else "tat", "spectrum": spec_note,
                       "bang_mau": ({k_: v_ for k_, v_ in cfg["_ost_pal_chinh"].items() if k_ in ("ten", "toi", "do_sang_nen")}
@@ -3730,7 +4279,8 @@ def cmd_build(args):
     trims = [float(t.get("trim_start") or 0) for t in cfg["tracks"]]
     starts = [sum(durations[:i]) for i in range(n)]
     total = sum(durations)
-    # ---- loi bai hat (phu de ASS) + kenh: logo goc, nut dang ky
+    # ---- loi bai hat (phu de ASS) + kenh: logo goc, nut dang ky + intro_kenh
+    ik_opts = _intro_kenh_opts(cfg, default_the_bai=False)
     bo_cuc = lyric_layout(cfg, "duoi_nhan_vat")
     cues, lyr_found = [], []
     if bo_cuc:
@@ -3738,6 +4288,8 @@ def cmd_build(args):
             c, f = song_cues(t, trims[i], durations[i])
             cues += [(starts[i] + a, starts[i] + e, s) for a, e, s in c]
             lyr_found.append(bool(c))
+    if ik_opts and cues:
+        cues = [c for c in cues if not (c[0] < ik_opts["total"] and c[1] > 0.0)]
     if cues and bo_cuc == "duoi_nhan_vat" and not cfg.get("quote_khi_co_loi"):
         cfg["quote"] = None                     # cau trich dan nam dung cho cua loi
     corner = logo_corner(cfg, "tl" if cfg.get("side", "right") == "right" else "tr")
@@ -3841,8 +4393,12 @@ def cmd_build(args):
                     "duration": f"{durations[i]:.3f}", "trim_start": f"{trims[i]:.2f}"}
                    for i, t in enumerate(cfg["tracks"])],
     }
-    if vid or n_img or ass:
-        # dau vao: [nen video...] [khung PNG] [lop nut dang ky] [nhac...]
+    if ik_opts:
+        make_intro_kenh(cfg, out / "khung" / "intro_kenh.mov", ik_opts, fps=fps)
+        if not vid and cfg.get("background") and Path(cfg["background"]).exists():
+            bg_fit(Image.open(cfg["background"]).convert("RGB"), cfg).save(out / "khung" / "nen_intro.jpg", quality=92)
+    if vid or n_img or ass or ik_opts:
+        # dau vao: [nen video...] [khung PNG] [lop nut dang ky] [intro_kenh] [nen_intro] [nhac...]
         inputs = list(vid["inputs"]) if vid else []
         fi = len(inputs)
         inputs.append({"type": "concat", "file": "khung/khung.ffconcat"})
@@ -3850,6 +4406,15 @@ def cmd_build(args):
         if n_img:
             lop_i = len(inputs)
             inputs.append({"type": "concat", "file": "khung/lop/lop.ffconcat"})
+        ik_spec = None
+        if ik_opts:
+            ik_i = len(inputs)
+            inputs.append({"type": "video", "file": "khung/intro_kenh.mov", "loop": False})
+            bg_ik_i = None
+            if not vid and (out / "khung" / "nen_intro.jpg").exists():
+                bg_ik_i = len(inputs)
+                inputs.append({"type": "image", "file": "khung/nen_intro.jpg", "t": round(ik_opts["giay"] + 0.4, 3)})
+            ik_spec = {"idx": ik_i, "giay": ik_opts["giay"], "bg_idx": bg_ik_i}
         aidx = []
         for i in range(n):
             aidx.append(len(inputs))
@@ -3858,12 +4423,19 @@ def cmd_build(args):
             bri = ""
             if float(cfg.get("video_brightness", 1.0)) != 1.0:
                 bri = f",eq=brightness={float(cfg['video_brightness']) - 1:.3f}"
-            vparts = vid["bg_parts"] + [f"[bgv]null{bri}[bgv2]", f"[{fi}:v]format=yuva420p[fr]",
-                                        "[bgv2][fr]overlay=x=0:y=0:format=yuv420[base]"]
+            vparts = vid["bg_parts"] + [f"[bgv]null{bri}[bgv2]"]
+            if ik_spec is not None:
+                vparts += _intro_blur_parts("bgv2", "bgv2_ik", ik_spec["giay"], fps)
+                fr_st = max(0.5, float(ik_spec["giay"]) - 1.1)
+                vparts += [f"[{fi}:v]format=yuva420p,fps={fps},fade=t=in:st={fr_st:.2f}:d=1.1:alpha=1[fr]",
+                           "[bgv2_ik][fr]overlay=x=0:y=0:format=yuv420[base]"]
+            else:
+                vparts += [f"[{fi}:v]format=yuva420p[fr]",
+                           "[bgv2][fr]overlay=x=0:y=0:format=yuv420[base]"]
             filt = ";".join(vparts) + ";" + spectrum_filter(n, cfg, fps, trims, vin="[base]", aidx=aidx,
-                                                            vfmt="yuv420p", lop=lop_i, post=ass)
+                                                            vfmt="yuv420p", lop=lop_i, post=ass, ik=ik_spec)
         else:
-            filt = spectrum_filter(n, cfg, fps, trims, vin=f"[{fi}:v]", aidx=aidx, lop=lop_i, post=ass)
+            filt = spectrum_filter(n, cfg, fps, trims, vin=f"[{fi}:v]", aidx=aidx, lop=lop_i, post=ass, ik=ik_spec)
         assert " " not in filt and '"' not in filt
         plan.pop("frames_concat")
         plan.update({"mode": "danh_sach_video" if vid else "danh_sach", "inputs": inputs, "filter": filt,
@@ -3890,7 +4462,7 @@ def cmd_build(args):
     print(json.dumps({"project_dir": str(out), "frames": len(frames), "total": fmt_time(total),
                       "output": out_name, "pc_folder_name": ascii_slug(cfg.get("output_name") or title_full),
                       "kenh": k.get("ten"), "logo": corner if logo_img is not None else None,
-                      "nut_dang_ky": len(events), "loi_bo_cuc": bo_cuc if cues else None,
+                      "nut_dang_ky": len(events), "intro_kenh": bool(ik_opts), "loi_bo_cuc": bo_cuc if cues else None,
                       "loi_cau": len(cues), "bai_co_loi": f"{sum(lyr_found)}/{n}" if bo_cuc else "tat",
                       "spectrum": spec_note, "anh_lop": n_img},
                      ensure_ascii=False))
@@ -4720,8 +5292,43 @@ def cmd_chuyen_dong(args):
     print(json.dumps(info, ensure_ascii=False))
 
 
+def cmd_intro_kenh(args):
+    """intro-kenh <anh>: tao nhanh video xem thu 10s hieu ung mo dau gioi thieu kenh & chu de."""
+    from PIL import Image
+    src = Path(args.anh).resolve()
+    out = Path(args.output or src.with_name(src.stem + "_intro_kenh.mp4")).resolve()
+    fps = 30
+    cfg = {"intro_kenh": {
+        "dong_tren": args.dong_tren, "chu_de": args.chu_de, "ten_kenh": args.ten_kenh,
+        "vong_cung": args.vong_cung, "tong": args.tong, "giay": args.giay,
+        "bieu_tuong": args.bieu_tuong, "the_bai": bool(args.the_bai),
+        "the_bai_chinh": args.the_bai_chinh, "the_bai_phu": args.the_bai_phu,
+    }}
+    apply_kenh(cfg)
+    opts = _intro_kenh_opts(cfg, default_the_bai=bool(args.the_bai))
+    tmp_bg = out.with_name(out.stem + "_bg.jpg")
+    tmp_mov = out.with_name(out.stem + "_ov.mov")
+    try:
+        cover_fit(Image.open(src).convert("RGB"), W, H).save(tmp_bg, quality=93)
+        make_intro_kenh(cfg, tmp_mov, opts, fps=fps)
+        bp = _intro_blur_parts("bg0", "bg_ik", opts["giay"], fps)
+        filt = f"[0:v]fps={fps},format=yuv420p[bg0];" + ";".join(bp) + \
+               ";[1:v]format=yuva420p[ikv];[bg_ik][ikv]overlay=x=0:y=0:eof_action=pass,format=yuv420p[v]"
+        subprocess.run(["ffmpeg", "-hide_banner", "-v", "error", "-y",
+                        "-loop", "1", "-framerate", "1", "-t", f"{opts['total']:.3f}", "-i", str(tmp_bg),
+                        "-i", str(tmp_mov), "-filter_complex", filt, "-map", "[v]",
+                        "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
+                        "-r", str(fps), "-t", f"{opts['total']:.3f}", str(out)], check=True)
+    finally:
+        for p in (tmp_bg, tmp_mov):
+            if p.exists():
+                p.unlink()
+    print(json.dumps({"video": str(out), "total": round(opts["total"], 2), "tong": opts["tong"]}, ensure_ascii=False))
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--version", action="version", version=f"dung_video.py {VERSION}")
     sub = ap.add_subparsers(dest="cmd", required=True)
     a = sub.add_parser("analyze"); a.add_argument("files", nargs="+"); a.add_argument("-o", "--output", default="analysis.json")
     a.add_argument("--ai-text", default=None, help="ghi them file van ban de dan vao AI")
@@ -4752,10 +5359,19 @@ def main():
     cd.add_argument("--xem-vung", action="store_true", help="chi ve vung bo phan len anh de kiem tra")
     cd.add_argument("--luoi", action="store_true", help="chi ve luoi toa do 1920x1080 len anh (de khoanh vung)")
     cd.add_argument("--soi", default=None, help="x0,y0,x1,y1: phong to 1 vung kem thuoc do (khoanh tay, mat chinh xac)")
+    ik = sub.add_parser("intro-kenh", help="tao thu clip intro 10s gioi thieu kenh & chu de")
+    ik.add_argument("anh"); ik.add_argument("-o", "--output", default=None)
+    ik.add_argument("--dong-tren", default=None); ik.add_argument("--chu-de", default=None)
+    ik.add_argument("--ten-kenh", default=None); ik.add_argument("--vong-cung", default=None)
+    ik.add_argument("--bieu-tuong", default="tu_dong", help="tu_dong | logo | tim_not | dia_than | micro | khong")
+    ik.add_argument("--tong", default=None, help="co_dien | bac | sang")
+    ik.add_argument("--giay", type=float, default=5.5)
+    ik.add_argument("--the-bai", action="store_true")
+    ik.add_argument("--the-bai-chinh", default=None); ik.add_argument("--the-bai-phu", default=None)
     args = ap.parse_args()
     {"analyze": cmd_analyze, "build": cmd_build, "preview": cmd_preview, "slug": lambda a: print(ascii_slug(a.text)),
      "kenh": cmd_kenh, "chon-kenh": cmd_chon_kenh,
-     "render": cmd_render, "chuyen-dong": cmd_chuyen_dong}[args.cmd](args)
+     "render": cmd_render, "chuyen-dong": cmd_chuyen_dong, "intro-kenh": cmd_intro_kenh}[args.cmd](args)
 
 
 if __name__ == "__main__":
