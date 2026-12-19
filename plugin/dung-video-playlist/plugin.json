@@ -2,7 +2,7 @@
   "name": "dung-video-playlist",
   "displayName": "Dựng Video Playlist",
   "description": "Dựng video từ MP3 và ảnh nền ngay trên máy Windows (playlist có danh sách bài, playlist nền động, hoặc bài lẻ mẫu ost_bac), hỗ trợ nhân vật chuyển động nhẹ đa lớp, lời bài hát chạy sáng từng từ (karaoke sweep) & tan mờ dần, hiệu ứng intro 10s giới thiệu kênh & chủ đề (intro_kenh), logo kênh, nút Suscríbete và viết tiêu đề/mô tả YouTube.",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "suggestedPrompts": [
     "Dựng video playlist từ nhạc và ảnh trong thư mục _dau_vao rồi render trên máy",
     "Dựng video 1 bài mẫu ost_bac có nhân vật chuyển động nhẹ và viết mô tả YouTube",

@@ -438,12 +438,12 @@ Dùng với `"mode": "bai_le"` (1 bài) hoặc `"mode": "playlist_dong"`. Chuy�
 - Chữ khổng lồ mờ:
   - `ost_chu_nen`: dưới trái, xanh đậm (nền tối: màu viền tối). Mặc định "THEME"; nên đặt theo thể loại, vd "BALADA", "BOLERO".
   - `ost_chu_nen_2`: trên phải, trắng mờ (nền tối: màu viền mờ), vd "AMOR".
-- Vân sóng cong: vòng tròn đồng tâm, tâm ở dưới-phải ngoài khung, cách nhau 16 px, trôi chậm 1 vân mỗi chu kỳ. `ost_van`: độ đậm, mặc định 0,16.
+- Vân sóng cong: vòng tròn đồng tâm, tâm ở dưới-phải ngoài khung, cách nhau 16 px, trôi chậm 1 vân mỗi chu kỳ. `ost_van`: độ đậm, mặc định `0` từ v1.4.1 (`0.16` để bật lại).
 - Lưới dấu "+" ở góc trên trái và dưới phải (theo màu viền). Người dùng chốt GIỮ (10/12/2026).
 - Nốt nhạc (nốt đơn và hai nốt nối gạch, vẽ bằng code, không cần font) bay lên chậm 250 px mỗi vòng lặp, lắc nhẹ, hiện rồi mờ dần.
   - Chỉ đặt ở chỗ trống: không sau nhân vật, không đè khối tên bài.
   - Tối đa `ost_so_not` nốt (mặc định 5), màu viền.
-- 2 quầng sáng ấm trôi nhẹ (`OST_PHIEN_BAN = 4`), nằm PHÍA TRƯỚC nhân vật (nền sáng: vàng hồng; nền tối: màu viền). Khoá `ost_vet_sang` tuỳ biến theo ảnh nền:
+- 2 quầng sáng ấm trôi nhẹ (`OST_PHIEN_BAN = 5`), nằm PHÍA TRƯỚC nhân vật (nền sáng: vàng hồng; nền tối: màu viền). Khoá `ost_vet_sang` tuỳ biến theo ảnh nền:
   - `false`: tắt hẳn quầng sáng.
   - `true` hoặc `"am"` (mặc định): giữ quầng sáng ấm.
   - `"tu_dong"`: tự hoà theo màu viền / tông ảnh nền.

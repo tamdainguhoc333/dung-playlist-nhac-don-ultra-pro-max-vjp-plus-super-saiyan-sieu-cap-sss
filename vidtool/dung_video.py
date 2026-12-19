@@ -18,7 +18,7 @@ for _st in (sys.stdout, sys.stderr):  # console Windows: tranh loi in tieng Viet
         pass
 FONTS = HERE / "fonts"
 W, H = 1920, 1080
-VERSION = "1.4.0"
+VERSION = "1.4.1"
 INTRO_KENH_PHIEN_BAN = 1
 
 
@@ -2736,7 +2736,7 @@ OST_DEFAULTS = {"spectrum_width": 990, "spectrum_height": 30, "spectrum_bars": 1
                 "spectrum_color": "#EEF0FF", "spectrum_alpha": 0.55, "accent": "#EEF0FF", "fade_in": 1.2}
 OST_FONT = {"dam": "FiraSans-Bold.ttf", "vua": "FiraSans-Medium.ttf", "manh": "FiraSans-Light.ttf"}
 OST_X = 120                      # le trai cua khoi chu
-OST_PHIEN_BAN = 4                # doi khi trang tri doi -> tao lai clip lap
+OST_PHIEN_BAN = 5                # doi khi trang tri doi -> tao lai clip lap
 OST_MAU = {"trang": (242, 244, 255), "vang": (236, 194, 112), "cam": (242, 152, 82), "do": (228, 88, 92)}
 OST_TIM = (226, 62, 82)          # tim do hong (nhu thumbnail balada / bolero)
 OST_BASE = 612                   # baseline dong ten bai cuoi
@@ -3149,13 +3149,16 @@ def ost_decor(cfg, mask_l=None):
     if mask_l is not None:                       # van mo di tren vung nhan vat (nhan vat che phia truoc)
         mk_ = np.asarray(mask_l).astype(np.float32) / 255.0
         shade = 1 - 0.7 * mk_
-    a_line = float(cfg.get("ost_van", pal["a_duong"]))
+    a_line = float(cfg.get("ost_van", 0.0))
     col_line = np.array(lc, np.float32)
 
     def lop_nen(u):
-        off = -sp * u
-        dd = np.abs(np.mod(dist - off + sp / 2, sp) - sp / 2)
-        al = np.clip(1 - dd / (lw / 2 + 0.5), 0, 1) * a_line * shade
+        if a_line > 0:
+            off = -sp * u
+            dd = np.abs(np.mod(dist - off + sp / 2, sp) - sp / 2)
+            al = np.clip(1 - dd / (lw / 2 + 0.5), 0, 1) * a_line * shade
+        else:
+            al = None
         k1 = 0.85 + 0.15 * math.sin(tau * u)
         C = C1 * k1 + CG
         A = A1 * k1 + AG
@@ -3182,9 +3185,10 @@ def ost_decor(cfg, mask_l=None):
             C[ya:yb_, xa:xb] += nt["C"][sl] * kf
             A[ya:yb_, xa:xb] += nt["A"][sl] * kf
         A = np.clip(A, 0, 1)
-        a3 = al[..., None]
-        C = col_line * a3 + C * (1 - a3)
-        A = a3 + A * (1 - a3)
+        if al is not None:
+            a3 = al[..., None]
+            C = col_line * a3 + C * (1 - a3)
+            A = a3 + A * (1 - a3)
         return C, A
 
     # quang sang am (tuy bien theo nen anh va ost_vet_sang: False | True | "am" | "tu_dong" | "vang" | "hong" | "lanh" | "bokeh" | dict)
