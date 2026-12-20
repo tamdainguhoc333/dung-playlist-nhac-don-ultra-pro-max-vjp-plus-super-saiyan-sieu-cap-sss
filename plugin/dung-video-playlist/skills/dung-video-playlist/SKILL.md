@@ -618,6 +618,12 @@ Cụm hay dùng: Emocionó a Todos, Hizo Llorar a…, Toca / Llega al Alma, Para
 9. Chữ ký "<kênh> — <khẩu hiệu>".
 10. Hashtag: tối đa 15. Cái đầu là hashtag tên kênh, 2 cái sau là thể loại. YouTube hiện 3 cái đầu phía trên tiêu đề; quá 60 thì bị bỏ hết. Không nhồi từ khoá.
 
+**Từ khoá ưu tiên & đang tăng trưởng (Boleros con Canas, cập nhật 20/12/2026)**
+- **Ưu tiên lồng tự nhiên vào tiêu đề, 2 câu đầu `youtube_description` và 3 hashtag đầu:**
+  - *Nhóm volume lớn / đang tăng trưởng:* `boleros de oro` (đang tăng mạnh), `boleros del recuerdo` (lượng tìm cao, cạnh tranh thấp), `boleros`, `boleros románticos`, `boleros mix` (dùng cho video playlist).
+  - *Nhóm mở rộng đúng tệp 45+:* `baladas románticas en español`, `música romántica del ayer`, `viejitas pero bonitas`, `canciones para recordar`, `música para el alma`, `canciones para dedicar al amor`, `boleros clásicos inolvidables`, `boleros para escuchar de noche`.
+- **Tránh dùng (lệch nội dung hoặc sai ngữ pháp):** `boleros instrumentales` (kênh có giọng hát & lời), `boleros con banda`, `boleros mexicanas`, `las mejores boleros`.
+
 **Không làm** (rủi ro chính sách và bản quyền):
 - Không dùng tên ca sĩ thật để câu view ("Christian Nodal", "ft. Carlos Santana" giả).
 - Không dùng nhân vật / giọng ca của kênh khác (Michael Bennett, Renato Valdés, Yu Menglong…).
